@@ -50,8 +50,8 @@ body:not(.det) .xd{display:none}tr.nuevo td{background:#fffbea}.neg{color:var(--
 <div class="bar"><h3 style="margin:0">Listas de proveedores</h3><span style="flex:1"></span><button id="cat-import">Importar lista preparada</button><button id="cat-paste-open">Pegar lista preparada</button><input id="cat-file" type="file" accept=".json,application/json" hidden><button id="cat-close">Cerrar</button></div>
 <p class="status">Catálogo independiente de Netegia · mismas condiciones para Centonara y Centopex. Importar una lista no crea pedidos ni movimientos de stock.</p>
 <div class="bar"><select id="cat-prov"><option value="">Ambos proveedores</option><option>TODOPORCELANATOS</option><option>TUCSON</option></select><input id="cat-search" placeholder="Buscar código, producto o marca…" style="min-width:280px;padding:7px"><span id="cat-status" class="status"></span></div>
-<p class="status">Costo neto A: supone IVA 21% recuperable. Condición descontada: porcentaje comercial informado, sin crédito de IVA. Las unidades y los vínculos con artículos propios requieren validación antes de pedir.</p>
-<div id="cat-paste" style="display:none"><textarea id="cat-text" aria-label="Lista preparada" style="width:100%;height:120px" placeholder="Pegá la lista preparada"></textarea><button id="cat-paste-save">Validar e importar</button></div><div id="cat-body"></div></div></div>
+<p class="status">Tucson: base P. FINAL; condición descontada = P. FINAL × 0,895. TP: base de lista con IVA. Costo neto A: supone IVA 21% recuperable. Condición descontada: porcentaje comercial informado, sin crédito de IVA. Las unidades y los vínculos con artículos propios requieren validación antes de pedir.</p>
+<div id="cat-paste" style="display:none"><textarea id="cat-text" aria-label="Lista preparada" style="width:100%;height:120px" placeholder="Pegá la lista preparada"></textarea><button id="cat-paste-save">Validar e importar</button></div><div id="cat-review" style="display:none;margin:10px 0"><p id="cat-review-text"></p><button id="cat-confirm">Confirmar importación</button><button id="cat-cancel">Cancelar importación</button></div><div id="cat-body"></div></div></div>
 <div id="md"><div><h3 style="margin:0" id="mt">Pedido</h3><textarea id="mx"></textarea>
 <div class="bar"><label class="status">WhatsApp del proveedor <input id="mwan" placeholder="5491112345678" style="width:150px;padding:5px;border:1px solid var(--line);border-radius:6px"></label><button id="mwas" type="button">Guardar número</button><button id="mcopy">Copiar texto</button><button id="mtg">Mandármelo por Telegram</button><a id="mwa" target="_blank" rel="noopener"><button type="button">Abrir en WhatsApp</button></a><a id="mmail" target="_blank" rel="noopener"><button type="button">Abrir en mail</button></a><span style="flex:1"></span><button id="mcan">Cancelar</button><button class="p" id="mok">Generar OC</button></div></div></div>
 <script>
@@ -192,9 +192,9 @@ function catPintar(){
  const list=CATALOGO.filter(x=>(!p||x.proveedor===p)&&(!q||[x.codigo,x.descripcion,x.marca].join(' ').toLowerCase().includes(q)));
  $('cat-status').textContent=list.length+' artículos · '+CATALOGO.length+' en total';
  const money=n=>Number(n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
- $('cat-body').innerHTML='<div class="tw"><table><thead><tr><th>Proveedor / marca</th><th>Código proveedor</th><th>Producto</th><th>Fecha lista</th><th class="r">Lista ARS</th><th class="r">Neto A</th><th class="r">Cond. descontada</th><th>Validación</th></tr></thead><tbody>'+list.slice(0,200).map(x=>{
+ $('cat-body').innerHTML='<div class="tw"><table><thead><tr><th>Proveedor / marca</th><th>Código proveedor</th><th>Producto</th><th>Fecha lista</th><th class="r">Base de compra ARS</th><th class="r">Neto A</th><th class="r">Cond. descontada</th><th>Validación</th></tr></thead><tbody>'+list.slice(0,200).map(x=>{
  const neto=x.incluyeIVA?x.precioLista/1.21:x.precioLista,desc=x.precioLista*(1-x.descuentoInformado);
- return '<tr><td>'+esc(x.proveedor)+'<br><small>'+esc(x.marca)+'</small></td><td>'+esc(x.codigo)+'</td><td class="d">'+esc(x.descripcion)+'</td><td>'+esc(x.fechaLista)+'</td><td class="r">'+money(x.precioLista)+'<br><small>'+(x.incluyeIVA?'IVA incluido':'sin IVA')+'</small></td><td class="r">'+money(neto)+'</td><td class="r">'+money(desc)+'<br><small>−'+pct(x.descuentoInformado*100)+'</small></td><td><span class="b no">'+esc(x.estado||'pendiente de validar')+'</span><br><small>Unidad: '+esc(x.unidad||'pendiente')+'</small></td></tr>';
+ return '<tr><td>'+esc(x.proveedor)+'<br><small>'+esc(x.marca)+'</small></td><td>'+esc(x.codigo)+'</td><td class="d">'+esc(x.descripcion)+'</td><td>'+esc(x.fechaLista)+'</td><td class="r">'+money(x.precioLista)+'<br><small>'+(x.incluyeIVA?'Lista con IVA':'P. FINAL sin IVA')+'</small></td><td class="r">'+money(neto)+'</td><td class="r">'+money(desc)+'<br><small>−'+pct(x.descuentoInformado*100)+'</small></td><td><span class="b no">'+esc(x.estado||'pendiente de validar')+'</span><br><small>Unidad: '+esc(x.unidad||'pendiente')+'</small></td></tr>';
  }).join('')+'</tbody></table></div>'+(list.length>200?'<p class="status">Mostrando 200 artículos. Usá el buscador para acotar.</p>':'');
 }
 async function catCargar(){
@@ -205,31 +205,35 @@ $('catalogo').onclick=()=>{$('cat-modal').style.display='flex';catCargar();};
 $('cat-close').onclick=()=>{$('cat-modal').style.display='none';};
 $('cat-search').oninput=catPintar;$('cat-prov').onchange=catPintar;
 
+let CAT_DRAFT=null;
+function catPreparar(data,fuente){
+ const items=Array.isArray(data)?data:data.items;
+ if(!Array.isArray(items)||!items.length||items.length>1000)throw {detalle:'La lista debe tener entre 1 y 1000 artículos.'};
+ const claves=new Set();
+ items.forEach(x=>{const k=String(x.proveedor)+'|'+String(x.codigo||'').trim();if(!x.codigo||!x.descripcion||!Number.isFinite(Number(x.precioLista))||Number(x.precioLista)<=0||claves.has(k))throw {detalle:'Código repetido o artículo inválido: '+k};claves.add(k);});
+ CAT_DRAFT={items:JSON.parse(JSON.stringify(items)),fuente:fuente||''};
+ $('cat-review-text').textContent='Importar '+items.length+' artículos al catálogo de proveedores. No crea pedidos, facturas ni movimientos de stock, ni modifica costos de Netegia.';
+ $('cat-review').style.display='block';$('cat-status').textContent='Lista validada. Confirmá la importación.';
+}
+function catCancelar(){CAT_DRAFT=null;$('cat-review').style.display='none';}
+$('cat-cancel').onclick=catCancelar;
+$('cat-text').oninput=catCancelar;
 $('cat-paste-open').onclick=()=>{$('cat-paste').style.display=$('cat-paste').style.display==='none'?'block':'none';};
-$('cat-paste-save').onclick=async()=>{
- $('cat-paste-save').disabled=true;
+$('cat-paste-save').onclick=()=>{try{catPreparar(JSON.parse($('cat-text').value));}catch(e){catCancelar();$('cat-status').textContent=err(e);}};
+$('cat-confirm').onclick=async()=>{
+ if(!CAT_DRAFT)return;
+ const draft=CAT_DRAFT;$('cat-confirm').disabled=true;
  try{
-  const data=JSON.parse($('cat-text').value),items=Array.isArray(data)?data:data.items;
-  if(!Array.isArray(items)||!items.length)throw {detalle:'No hay artículos para importar.'};
-  if(!confirm('Importar '+items.length+' artículos al catálogo? No cambia pedidos, stock ni costos de Netegia.'))return;
   $('cat-status').textContent='Guardando lista…';
-  const j=await call({action:'bot',op:'catalogoImportar',items});if(!j.ok)throw {code:j.error,detalle:j.detalle};
-  $('cat-text').value='';$('cat-paste').style.display='none';await catCargar();$('cat-status').textContent=j.total+' artículos guardados · '+j.nuevos+' nuevos · '+j.actualizados+' actualizados';
- }catch(e){$('cat-status').textContent=err(e);}finally{$('cat-paste-save').disabled=false;}
+  const j=await call({action:'bot',op:'catalogoImportar',items:draft.items,fuente:draft.fuente});if(!j.ok)throw {code:j.error,detalle:j.detalle};
+  catCancelar();$('cat-text').value='';$('cat-paste').style.display='none';await catCargar();$('cat-status').textContent=j.total+' artículos guardados · '+j.nuevos+' nuevos · '+j.actualizados+' actualizados';
+ }catch(e){$('cat-status').textContent=err(e);}finally{$('cat-confirm').disabled=false;}
 };
-
 $('cat-import').onclick=()=>{$('cat-file').click();};
 $('cat-file').onchange=async()=>{
  const f=$('cat-file').files[0];if(!f)return;
- $('cat-import').disabled=true;$('cat-status').textContent='Validando lista…';
- try{
-  if(f.size>2000000)throw {detalle:'La lista supera el tamaño permitido.'};
-  const data=JSON.parse(await f.text());const items=Array.isArray(data)?data:data.items;
-  if(!Array.isArray(items)||!items.length)throw {detalle:'No hay artículos para importar.'};
-  if(!confirm('Importar '+items.length+' artículos al catálogo de proveedores? Se conservan los vínculos existentes. No cambia pedidos, stock ni costos de Netegia.'))return;
-  const j=await call({action:'bot',op:'catalogoImportar',items:items,fuente:f.name});if(!j.ok)throw {code:j.error,detalle:j.detalle};
-  await catCargar();$('cat-status').textContent=j.total+' artículos guardados · '+j.nuevos+' nuevos · '+j.actualizados+' actualizados';
- }catch(e){$('cat-status').textContent=err(e);}finally{$('cat-import').disabled=false;$('cat-file').value='';}
+ try{if(f.size>2000000)throw {detalle:'La lista supera el tamaño permitido.'};catPreparar(JSON.parse(await f.text()),f.name);}
+ catch(e){catCancelar();$('cat-status').textContent=err(e);}finally{$('cat-file').value='';}
 };
 
 if(S&&S.u){$('ov').style.display='none';cargar(false);}
