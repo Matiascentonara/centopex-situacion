@@ -32,6 +32,7 @@ body:not(.det) .xd{display:none}tr.nuevo td{background:#fffbea}.neg{color:var(--
 <header><h1>Compras Centopex · ventas para pedir</h1>
 <button class="p" id="nov">Ver novedades</button>
 <button id="ctacte">Cuenta corriente</button>
+<button id="catalogo">Listas de proveedores</button>
 <button id="subf">Subir facturas</button><input type="file" id="ff" accept="application/pdf,image/*" multiple hidden>
 <select id="fe"><option value="a pedir">A pedir</option><option value="pedido">Pedidas</option><option value="recibido">Recibidas</option><option value="stock">Stock propio</option><option value="">Todas</option></select>
 <select id="fc"><option value="">Cobradas y sin cobrar</option><option value="c">Solo cobradas</option><option value="n">Solo sin cobrar</option></select>
@@ -45,6 +46,12 @@ body:not(.det) .xd{display:none}tr.nuevo td{background:#fffbea}.neg{color:var(--
 </main>
 <div id="mm" style="position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:30"><div style="background:#fff;border-radius:14px;padding:18px;width:min(860px,95vw);max-height:90vh;overflow:auto;display:grid;gap:10px"><h3 style="margin:0">Subir facturas de proveedores</h3><div id="mmc"></div><div class="bar"><span class="status" id="mmst"></span><span style="flex:1"></span><button id="mmcan">Cancelar</button><button class="p" id="mmok">Subir facturas</button></div></div></div>
 <div id="cc" style="position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:40"><div style="background:#fff;border-radius:14px;padding:18px;width:min(1000px,96vw);max-height:92vh;overflow:auto;display:grid;gap:10px"><div class="bar" style="padding:0"><h3 style="margin:0">Cuenta corriente de proveedores</h3><span style="flex:1"></span><select id="cc-emp"><option>Centopex</option><option>Centonara</option></select><input id="cc-desde" type="date" value="2026-01-01"><button id="cc-ver" class="p">Ver</button><button id="cc-csv">Descargar CSV</button><button id="cc-imp">Imprimir / PDF</button><button id="cc-x">Cerrar</button></div><div class="status" id="cc-st"></div><div id="cc-body"></div></div></div>
+<div id="cat-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:45;align-items:center;justify-content:center"><div style="background:white;padding:18px;border-radius:14px;width:min(1200px,96vw);max-height:92vh;overflow:auto">
+<div class="bar"><h3 style="margin:0">Listas de proveedores</h3><span style="flex:1"></span><button id="cat-import">Importar lista preparada</button><input id="cat-file" type="file" accept=".json,application/json" hidden><button id="cat-close">Cerrar</button></div>
+<p class="status">Catálogo independiente de Netegia · mismas condiciones para Centonara y Centopex. Importar una lista no crea pedidos ni movimientos de stock.</p>
+<div class="bar"><select id="cat-prov"><option value="">Ambos proveedores</option><option>TODOPORCELANATOS</option><option>TUCSON</option></select><input id="cat-search" placeholder="Buscar código, producto o marca…" style="min-width:280px;padding:7px"><span id="cat-status" class="status"></span></div>
+<p class="status">Costo neto A: supone IVA 21% recuperable. Condición descontada: porcentaje comercial informado, sin crédito de IVA. Las unidades y los vínculos con artículos propios requieren validación antes de pedir.</p>
+<div id="cat-body"></div></div></div>
 <div id="md"><div><h3 style="margin:0" id="mt">Pedido</h3><textarea id="mx"></textarea>
 <div class="bar"><label class="status">WhatsApp del proveedor <input id="mwan" placeholder="5491112345678" style="width:150px;padding:5px;border:1px solid var(--line);border-radius:6px"></label><button id="mwas" type="button">Guardar número</button><button id="mcopy">Copiar texto</button><button id="mtg">Mandármelo por Telegram</button><a id="mwa" target="_blank" rel="noopener"><button type="button">Abrir en WhatsApp</button></a><a id="mmail" target="_blank" rel="noopener"><button type="button">Abrir en mail</button></a><span style="flex:1"></span><button id="mcan">Cancelar</button><button class="p" id="mok">Generar OC</button></div></div></div>
 <script>
@@ -178,6 +185,39 @@ $('det').onchange=()=>document.body.classList.toggle('det',$('det').checked);
 $('mtg').onclick=async()=>{$('mtg').disabled=true;try{const j=await call({action:'bot',op:'telegram',texto:$('mx').value,proveedor:$('md').dataset.prov});$('mtg').textContent=j.ok?'Enviado a tu Telegram ✓':('No se pudo: '+(j.detalle||j.error||''));}catch(e){$('mtg').textContent='No se pudo enviar';}setTimeout(()=>{$('mtg').textContent='Mandármelo por Telegram';$('mtg').disabled=false;},3000);};
 $('lf').onsubmit=e=>{e.preventDefault();S={u:$('u').value.trim().toLowerCase(),c:$('c').value};$('le').textContent='';$('lb').disabled=true;
   cargar(false).then(()=>{$('lb').disabled=false;if($('ov').style.display==='none'){S.ok=true;try{sessionStorage.setItem('bot',JSON.stringify(S));}catch(x){}}});};
+
+let CATALOGO=[];
+function catPintar(){
+ const q=$('cat-search').value.trim().toLowerCase(),p=$('cat-prov').value;
+ const list=CATALOGO.filter(x=>(!p||x.proveedor===p)&&(!q||[x.codigo,x.descripcion,x.marca].join(' ').toLowerCase().includes(q)));
+ $('cat-status').textContent=list.length+' artículos · '+CATALOGO.length+' en total';
+ const money=n=>Number(n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+ $('cat-body').innerHTML='<div class="tw"><table><thead><tr><th>Proveedor / marca</th><th>Código proveedor</th><th>Producto</th><th>Fecha lista</th><th class="r">Lista ARS</th><th class="r">Neto A</th><th class="r">Cond. descontada</th><th>Validación</th></tr></thead><tbody>'+list.slice(0,200).map(x=>{
+ const neto=x.incluyeIVA?x.precioLista/1.21:x.precioLista,desc=x.precioLista*(1-x.descuentoInformado);
+ return '<tr><td>'+esc(x.proveedor)+'<br><small>'+esc(x.marca)+'</small></td><td>'+esc(x.codigo)+'</td><td class="d">'+esc(x.descripcion)+'</td><td>'+esc(x.fechaLista)+'</td><td class="r">'+money(x.precioLista)+'<br><small>'+(x.incluyeIVA?'IVA incluido':'sin IVA')+'</small></td><td class="r">'+money(neto)+'</td><td class="r">'+money(desc)+'<br><small>−'+pct(x.descuentoInformado*100)+'</small></td><td><span class="b no">'+esc(x.estado||'pendiente de validar')+'</span><br><small>Unidad: '+esc(x.unidad||'pendiente')+'</small></td></tr>';
+ }).join('')+'</tbody></table></div>'+(list.length>200?'<p class="status">Mostrando 200 artículos. Usá el buscador para acotar.</p>':'');
+}
+async function catCargar(){
+ $('cat-status').textContent='Leyendo listas…';
+ try{const j=await call({action:'bot',op:'catalogoListar'});if(!j.ok)throw {code:j.error,detalle:j.detalle};CATALOGO=j.items||[];catPintar();}catch(e){$('cat-status').textContent=err(e);}
+}
+$('catalogo').onclick=()=>{$('cat-modal').style.display='flex';catCargar();};
+$('cat-close').onclick=()=>{$('cat-modal').style.display='none';};
+$('cat-search').oninput=catPintar;$('cat-prov').onchange=catPintar;
+$('cat-import').onclick=()=>{$('cat-file').click();};
+$('cat-file').onchange=async()=>{
+ const f=$('cat-file').files[0];if(!f)return;
+ $('cat-import').disabled=true;$('cat-status').textContent='Validando lista…';
+ try{
+  if(f.size>2000000)throw {detalle:'La lista supera el tamaño permitido.'};
+  const data=JSON.parse(await f.text());const items=Array.isArray(data)?data:data.items;
+  if(!Array.isArray(items)||!items.length)throw {detalle:'No hay artículos para importar.'};
+  if(!confirm('Importar '+items.length+' artículos al catálogo de proveedores? Se conservan los vínculos existentes. No cambia pedidos, stock ni costos de Netegia.'))return;
+  const j=await call({action:'bot',op:'catalogoImportar',items:items,fuente:f.name});if(!j.ok)throw {code:j.error,detalle:j.detalle};
+  await catCargar();$('cat-status').textContent=j.total+' artículos guardados · '+j.nuevos+' nuevos · '+j.actualizados+' actualizados';
+ }catch(e){$('cat-status').textContent=err(e);}finally{$('cat-import').disabled=false;$('cat-file').value='';}
+};
+
 if(S&&S.u){$('ov').style.display='none';cargar(false);}
 })();
 
