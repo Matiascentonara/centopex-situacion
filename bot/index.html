@@ -84,7 +84,7 @@ function pintar(){
     ${l.map(r=>`<tr class="${NUE[r.clave]?'nuevo':''}" data-k="${esc(r.clave)}"><td><input type="checkbox" data-sel="${esc(r.clave)}"${r.stockPropio?' disabled':''}></td><td>${esc(r.fecha.split('-').reverse().join('/'))}${NUE[r.clave]?` <span class="b nuevo">${NUE[r.clave]==='nuevo'?'Nuevo':'Cobrada'}</span>`:''}</td>
       <td class="xd">${esc(r.comprobante)}${r.x?' <span class="b">X</span>':''}</td><td>${esc(r.cliente||'—')}</td><td class="xd">${esc(r.vendedor||'—')}</td><td class="d"><b>${esc(r.codigo)}</b> ${esc(r.descripcion)}</td>
       <td class="r">${(r.cantidad||0).toLocaleString('es-AR')}</td><td class="r">${$$(r.venta)}</td><td class="r xd">${r.costoEstimado?'<span class="b bad">sin costo</span>':$$(r.costo)}</td>
-      <td class="r ${r.margen<0||(!r.costoEstimado&&r.margenPct<15)?'neg':''}">${r.costoEstimado?'—':$$(r.margen)+' · '+pct(r.margenPct)}</td><td class="r xd">${$$(r.comision)} <small>(${r.tasaComision*100}%)</small></td>
+      <td class="r ${r.margen<0||(!r.costoEstimado&&r.margenPct<15)?'neg':''}">${r.costoEstimado?'—':$$(r.margen)+' · '+pct(r.margenPct)}${CR(r)}</td><td class="r xd">${$$(r.comision)} <small>(${r.tasaComision*100}%)</small></td>
       <td class="r xd ${r.contribucion<0?'neg':''}">${r.costoEstimado?'—':$$(r.contribucion)}</td>
       <td>${r.cobrado==null?'<span class="b">sin datos</span>':r.cobrado>=0.999?'<span class="b ok">Cobrada</span>':`<span class="b no">${Math.round(r.cobrado*100)}%</span>`}</td>
       <td>${r.stockPropio?'stock':`<select data-est="${esc(r.clave)}">${['a pedir','pedido','recibido'].map(s=>`<option${s===r.estado?' selected':''}>${s}</option>`).join('')}</select>`}${r.pedido?` <small>${esc(r.pedido)}</small>`:''}</td>
@@ -207,4 +207,9 @@ if(S&&S.u){$('ov').style.display='none';cargar(false);}
   let ini='1';try{ini=sessionStorage.getItem('botPaso')||'1';}catch(_){}
   ver(ini);
 })();
+
+/* ---------- Margen real (factura del proveedor) ---------- */
+window.CRUCE={};
+function CR(r){const c=window.CRUCE[r.clave];if(!c)return '';return '<br><small style="font-weight:700;color:'+(c.margenReal<15?'#b3261e':'#2e7d32')+'" title="Costo real según '+c.doc+': $'+Math.round(c.costoReal).toLocaleString('es-AR')+'">real '+c.margenReal+'% · '+String(c.doc).replace(/^.*?-0*/,'')+'</small>';}
+(function(){const iv=setInterval(async()=>{try{if(typeof S==='undefined'||!S||!S.u)return;clearInterval(iv);const j=await call({action:'bot',op:'cruce'});if(j&&j.ok){window.CRUCE=j.cruce||{};const fe=document.getElementById('fe');if(fe)fe.dispatchEvent(new Event('change',{bubbles:true}));}}catch(e){clearInterval(iv);}},1500);})();
 </script></body></html>
