@@ -693,7 +693,7 @@ let D={arqueos:[],disponibilidades:[],movimientos:[],config:{tc:1545,tolerancia:
 let dirty=false;
 
 async function api(action,extra={}){
-  const cuerpo={action,clave:S.clave,usuario:S.usuario,...extra};
+  const cuerpo={action,clave:S.clave,usuario:S.usuario,...((S&&S.cajas&&S.empresa)?{empresa:S.empresa}:{}),...extra};
   const j=(window.google&&google.script&&google.script.run)?await new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(e=>rej({code:'red',detalle:String(e&&e.message||e)})).api(cuerpo)):await (await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(cuerpo)})).json();
   if(!j.ok)throw {code:j.error,detalle:j.detalle};
   if(j.nombre)S.nombre=j.nombre;
@@ -1757,7 +1757,7 @@ function renderAll(resetArqueo){
     let emp=S.empresa||window.CAJA_EMP;try{if(!S.empresa)emp=sessionStorage.getItem('empDir')||emp;}catch(_){}
     seleccionarEmpresa(emp,'inicio',true);const r=_e.apply(this,arguments);
     try{ if(ROLC==='cajero'){document.querySelectorAll('[role="tab"][data-tab]').forEach(t=>{t.hidden=!(t.dataset.tab==='caja'||(j&&j.verDisp&&(t.dataset.tab==='disp'||t.dataset.tab==='bancos')));});
- window.VERDISP=!!(j&&j.verDisp); {const l=$('nx-emp-l');if(l)l.hidden=true;const l2=$('bk-emp-l');if(l2){l2.hidden=!(j&&j.verDisp);const se=$('bk-emp');if(se&&j&&j.empresa)se.value=j.empresa;}const l3=$('disp-emp-l');if(l3)l3.hidden=true;}
+ window.VERDISP=!!(j&&j.verDisp); if(j&&j.cajas&&j.cajas.length>1){S.cajas=j.cajas;if(!document.getElementById('cj-multi')){const lab=document.createElement('label');lab.className='f';lab.id='cj-multi';lab.style.cssText='display:inline-flex;gap:.4rem;align-items:center;margin:.3rem 0 .8rem;font-weight:700';lab.innerHTML='Caja <select id="cj-multi-s">'+j.cajas.map(x=>'<option value="'+x[0]+'">'+x[0]+' · '+x[1]+'</option>').join('')+'</select>';const ref=document.getElementById('caja-emp')||document.querySelector('#t-caja .card');if(ref&&ref.parentNode)ref.parentNode.insertBefore(lab,ref);const s=document.getElementById('cj-multi-s');s.value=S.empresa||j.empresa;s.onchange=()=>{S.empresa=s.value;try{NXREF=null;}catch(_){}const c=$('nx-caja');if(c){c.replaceChildren(new Option(window.CAJA_FIJA||'CAJA FATIMA',window.CAJA_FIJA||'CAJA FATIMA'));}if($('saldo-sistema'))$('saldo-sistema').value='';if($('nx-status'))$('nx-status').textContent='Caja '+s.value+' · '+(window.CAJA_FIJA||'')+'. Tocá Traer de Netegia.';};}} {const l=$('nx-emp-l');if(l)l.hidden=true;const l2=$('bk-emp-l');if(l2){l2.hidden=!(j&&j.verDisp);const se=$('bk-emp');if(se&&j&&j.empresa)se.value=j.empresa;}const l3=$('disp-emp-l');if(l3)l3.hidden=true;}
  if(j&&j.caja){window.CAJA_FIJA=j.caja;const s=$('nx-caja');if(s){const fija=()=>{if(![...s.options].some(o=>o.value===j.caja))s.append(new Option(j.caja,j.caja));if(s.value!==j.caja)s.value=j.caja;s.disabled=true;};fija();new MutationObserver(fija).observe(s,{childList:true});}}const b=document.querySelector('[data-tab="caja"]');b&&b.click();} pintarSel(); }catch(e){} return r;};}
 })();
 
