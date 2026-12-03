@@ -255,9 +255,9 @@ if(S&&S.u){$('ov').style.display='none';cargar(false);}
   const cards=document.getElementById('cards'),list=document.getElementById('list'),seg=document.getElementById('seg'),ped=document.getElementById('ped'),rec=document.getElementById('rec');
   const bar=ped?ped.parentElement:null;
   const nav=document.createElement('div');nav.className='simple-nav';
-  nav.innerHTML='<button data-paso="1">1 · Para pedir<small>Ventas a pedir por proveedor. Tildá y tocá Pedir.</small></button><button data-paso="2">2 · En camino<small>Pedidos con OC, factura y pago. Tocá Recibido cuando llega.</small></button><button data-paso="3">3 · Proveedores<small>Cuánto se le debe a cada uno (cuenta 1 y 2).</small></button>';
+  nav.innerHTML='<button data-paso="1">1 · Armar OC<small>Tildá las ventas de un proveedor y tocá "Generar OC".</small></button><button data-paso="2">2 · OC: Netegia y envío<small>Se carga la OC en Netegia → "Enviar pedido" → subí la factura.</small></button><button data-paso="3">3 · Proveedores<small>Cuánto se le debe a cada uno (cuenta 1 y 2).</small></button>';
   (cards||list).parentElement.insertBefore(nav,cards||list);
-  if(ped)ped.textContent='Pedir lo marcado';
+  if(ped)ped.textContent='Generar OC con lo marcado';
   let PASO='1';
   function secciones(){if(!seg)return;seg.querySelectorAll('section').forEach(s=>{const h=(s.querySelector('h2')||{}).textContent||'';const esProv=/^Proveedores/.test(h);s.classList.toggle('oculto-simple',PASO==='1'||(PASO==='2'&&esProv)||(PASO==='3'&&!esProv));});}
   function ver(p){PASO=p;nav.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.paso===p)));
