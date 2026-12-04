@@ -1184,6 +1184,7 @@ $('nx-traer').addEventListener('click',async()=>{
     $('saldo-sistema').value=String(s('ARS')).replace('.',',');$('usd-sistema').value=String(s('USD')).replace('.',',');
     const ya=new Set([...document.querySelectorAll('#t-caja input[data-k=recibo],#t-caja input[data-k=comprobante]')].map(i=>i.value.trim()).filter(Boolean));
       const prArq=prev?[].concat(prev.ingresos||[],prev.egresos||[],(prev.usd&&prev.usd.ingresos)||[],(prev.usd&&prev.usd.egresos)||[]):[]; const genArq=/^(Netegia s\/n|Movimiento Netegia)$/i; prArq.forEach(r=>{const d=String(r.recibo||r.comprobante||'').trim(); if(d&&!genArq.test(d))ya.add(d); else ya.add('§'+Math.round(Math.abs(+r.monto||0))+'|'+String(r.detalle||'').replace(/ \([^)]*\)$/,'').trim());});
+    document.querySelectorAll('#ing-body tr,#egr-body tr,#usd-ing-body tr,#usd-egr-body tr').forEach(tr=>{const d=tr.querySelector('input[data-k=detalle]'),m=tr.querySelector('input[data-k=monto]');if(d&&m&&d.value.trim())ya.add('§'+Math.round(Math.abs(num(m.value)||0))+'|'+d.value.replace(/ \([^)]*\)$/,'').trim());});
     const limpiar=id=>{[...$(id).querySelectorAll('tr')].forEach(tr=>{const v=[...tr.querySelectorAll('input')].map(i=>i.value.trim()).join('');if(!v)tr.remove();});};
     ['ing-body','egr-body','usd-ing-body','usd-egr-body'].forEach(limpiar);
     let n=0;
