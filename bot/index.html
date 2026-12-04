@@ -33,7 +33,7 @@ body:not(.det) .xd{display:none}tr.nuevo td{background:#fffbea}.neg{color:var(--
 <button class="p" id="nov">Ver novedades</button>
 <button id="ctacte">Cuenta corriente</button>
 <button id="catalogo">Listas de proveedores</button>
-<button id="subf">Subir facturas</button><input type="file" id="ff" accept="application/pdf,image/*" multiple hidden>
+<button id="afipb" title="Excel de AFIP: Mis Comprobantes Recibidos">Subir Excel de AFIP</button><input type="file" id="afipf" accept=".xlsx,.xls" hidden><button id="subf">Subir facturas</button><input type="file" id="ff" accept="application/pdf,image/*" multiple hidden>
 <select id="fe"><option value="a pedir">A pedir</option><option value="pedido">Pedidas</option><option value="recibido">Recibidas</option><option value="stock">Stock propio</option><option value="">Todas</option></select>
 <select id="fc"><option value="">Cobradas y sin cobrar</option><option value="c">Solo cobradas</option><option value="n">Solo sin cobrar</option></select>
 <label class="status"><input type="checkbox" id="det"> Ver detalle</label>
@@ -170,6 +170,40 @@ document.addEventListener('click',e=>{const x=e.target.closest('[data-oenv]');if
   $('mwan').value=(CONT[o.proveedor]||{}).wa||'';$('mwa').href='https://wa.me/'+$('mwan').value.replace(/\D/g,'')+'?text='+encodeURIComponent(tx);$('mmail').href='mailto:?subject='+encodeURIComponent('OC '+o.netegia+' Centopex')+'&body='+encodeURIComponent(tx);$('md').style.display='flex';});
 $('mwa').addEventListener('click',async()=>{if($('md').dataset.modo!=='envio')return;const oc=$('md').dataset.oc;const o=OCS.find(z=>z.oc===oc);if(!o||/enviada|facturada|pagada|recibida/.test(o.estado||''))return;try{await call({action:'bot',op:'ocEstado',oc,estado:'enviada al proveedor'});o.estado='enviada al proveedor';$('st').textContent='OC '+o.netegia+' marcada como enviada al proveedor. Cuando llegue la factura, subila: queda atada a esta OC.';pintar();}catch(er){}});
 document.addEventListener('click',async e=>{const x=e.target.closest('[data-opdf]');if(!x)return;$('st').textContent='Bajando PDF de Netegia…';try{const j=await call({action:'bot',op:'ocPdf',oc:x.dataset.opdf});if(!j.ok)throw {code:j.error,detalle:j.detalle};const b=Uint8Array.from(atob(j.pdf),c=>c.charCodeAt(0));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:'application/pdf'}));a.download=j.nombre;a.click();$('st').textContent='PDF descargado: adjuntalo en el WhatsApp.';}catch(er){$('st').textContent=err(er);}});
+
+/* ---- Excel de AFIP (04/12): separa mercadería con OC, sin OC y gastos; baja el Excel de gastos listo para importar ---- */
+let AFIP=null;
+function afipLib(){if(window.XLSX)return Promise.resolve();return new Promise((ok,ko)=>{const t=document.createElement('script');t.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';t.onload=ok;t.onerror=()=>ko({code:'x',detalle:'No se pudo cargar el lector de Excel. Probá de nuevo.'});document.head.appendChild(t);});}
+function afipBajar(conRep){const A=AFIP;if(!A)return;const filas=A.filas.filter(x=>x.destino==='gasto'||(conRep&&x.destino==='repetida'&&x.antes==='gasto'));if(!filas.length){alert('No hay gastos para importar.');return;}const keep=A.aoa.slice(0,A.h+1).concat(filas.map(x=>A.data[x.i].r));const ws=XLSX.utils.aoa_to_sheet(keep,{cellDates:true,dateNF:'dd/mm/yyyy'});const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Comprobantes');XLSX.writeFile(wb,'AFIP_para_importar_'+A.empresa+'_'+new Date().toISOString().slice(0,10)+'.xlsx');}
+function afipModal(){const A=AFIP;let m=document.getElementById('afipm');if(!m){m=document.createElement('div');m.id='afipm';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:40';document.body.appendChild(m);}m.style.display='flex';
+ const g=d=>A.filas.filter(x=>x.destino===d);const conOC=g('mercadería con OC'),sinOC=g('mercadería sin OC'),gas=g('gasto'),rep=g('repetida');
+ const tabla=(l,oc)=>l.length?'<div class="tw"><table><thead><tr><th>Comprobante</th><th>Proveedor</th><th class="r">Total</th>'+(oc?'<th>OC</th>':'')+'</tr></thead><tbody>'+l.map(x=>'<tr><td>'+esc(x.comp)+'</td><td>'+esc(x.prov)+'</td><td class="r">'+$$(x.total)+'</td>'+(oc?'<td>'+esc(x.oc)+'</td>':'')+'</tr>').join('')+'</tbody></table></div>':'<p class="status">Ninguna.</p>';
+ m.innerHTML='<div style="background:#fff;border-radius:14px;padding:18px;width:min(860px,95vw);max-height:90vh;overflow:auto;display:grid;gap:10px"><h3 style="margin:0">Excel de AFIP · '+esc(A.empresa)+'</h3>'
+ +'<p style="margin:0"><b>'+gas.length+' gastos</b> listos para importar'+(gas.length?' (ya se descargó el Excel)':'')+' · <b>'+conOC.length+'</b> de mercadería con OC · <b>'+sinOC.length+'</b> de mercadería sin OC'+(rep.length?' · '+rep.length+' ya pasaron antes por el bot':'')+'.</p>'
+ +'<h4 style="margin:6px 0 0">1 · Gastos: importalos en Netegia</h4><p class="status" style="margin:0">Netegia ('+esc(A.empresa)+') → Compras → Importación de documentos de proveedores de AFIP → Cta. Cte. → subí el Excel descargado.</p>'
+ +'<h4 style="margin:6px 0 0">2 · Mercadería con OC: las cargo yo sobre su OC</h4><p class="status" style="margin:0">Avisale a Claude: “cargá las facturas de AFIP”. No las importes por AFIP, así no se duplican.</p>'+tabla(conOC,true)
+ +'<h4 style="margin:6px 0 0;color:var(--bad,#b42318)">3 · Mercadería sin OC: revisar</h4><p class="status" style="margin:0">Se compró sin OC en el bot. Decidí si se genera la OC ahora o se carga directo.</p>'+tabla(sinOC,false)
+ +'<div class="bar"><span style="flex:1"></span>'+(rep.some(x=>x.antes==='gasto')?'<button id="afip-rep">Bajar Excel incluyendo repetidas</button>':'')+(gas.length?'<button id="afip-baj">Bajar Excel de gastos otra vez</button>':'')+'<button class="p" id="afip-ok">Listo</button></div></div>';
+ const b=document.getElementById('afip-baj');if(b)b.onclick=()=>afipBajar(false);const r=document.getElementById('afip-rep');if(r)r.onclick=()=>afipBajar(true);document.getElementById('afip-ok').onclick=()=>{m.style.display='none';};}
+$('afipb').onclick=()=>$('afipf').click();
+$('afipf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const q=prompt('¿De qué empresa es este Excel de AFIP?\n1 = Centopex\n2 = Centonara','1');if(q===null)return;const empresa=String(q).trim()==='2'?'Centonara':'Centopex';
+ $('st').textContent='Leyendo el Excel de AFIP…';
+ try{await afipLib();const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+  const nrm=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const h=aoa.findIndex(r=>r.some(c=>nrm(c)==='fecha')&&r.some(c=>/doc\. emisor/.test(nrm(c))));
+  if(h<0)throw {code:'x',detalle:'No reconozco el Excel. Tiene que ser el de AFIP → Mis Comprobantes → Recibidos, sin tocar las columnas.'};
+  const H=aoa[h].map(nrm),col=re=>H.findIndex(x=>re.test(x));
+  const c={fecha:col(/^fecha/),tipo:col(/^tipo$/),pv:col(/punto de venta/),nro:col(/^numero desde|^numero$/),cuit:col(/nro\. doc\. emisor/),nombre:col(/denominacion emisor/),total:col(/imp\. total|importe total/)};
+  if(c.cuit<0||c.total<0)throw {code:'x',detalle:'Al Excel le faltan columnas de AFIP (CUIT del emisor o total).'};
+  const num=v=>typeof v==='number'?v:(Number(String(v).replace(/\./g,'').replace(',','.'))||0);
+  const fch=v=>v instanceof Date?new Date(v.getTime()+432e5).toISOString().slice(0,10):String(v);
+  const data=aoa.slice(h+1).map(r=>({r})).filter(x=>String(x.r[c.cuit]).trim()!=='');
+  if(!data.length)throw {code:'x',detalle:'El Excel no tiene comprobantes.'};
+  $('st').textContent='Separando '+data.length+' comprobantes…';
+  const j=await call({action:'bot',op:'afip',empresa,rows:data.map(x=>({fecha:fch(x.r[c.fecha]),tipo:x.r[c.tipo],pv:x.r[c.pv],nro:x.r[c.nro],cuit:x.r[c.cuit],nombre:x.r[c.nombre],total:num(x.r[c.total])}))});
+  if(!j.ok)throw {code:j.error,detalle:j.detalle};
+  AFIP={empresa,aoa,h,data,filas:j.filas};if(j.filas.some(x=>x.destino==='gasto'))afipBajar(false);afipModal();$('st').textContent='Excel de AFIP procesado.';cargar(false);
+ }catch(x){$('st').textContent=err(x);alert(err(x));}};
 let MF=[];
 function guessProv(n){n=String(n).toUpperCase();if(/TUCSON/.test(n))return 'TUCSON';if(/TODOPOR|TFAC-TP|(^|[^A-Z])TP([^A-Z]|$)/.test(n))return 'TODOPORCELANATOS';if(/HOLSTEIN/.test(n))return 'HOLSTEIN';return '';}
 function abrirMasivo(files){MF=files.map(f=>({f,prov:guessProv(f.name)}));pintarMasivo();$('mmst').textContent='';$('mm').style.display='flex';}
