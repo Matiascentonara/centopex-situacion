@@ -732,13 +732,13 @@ function showChange(forzado){
   $('cc-cancel').hidden=forzado;$('cc-nueva').focus();
 }
 $('cambiar-clave').addEventListener('click',()=>{if(dirty&&!confirm('Hay cambios sin guardar en el arqueo. ¿Seguir igual?'))return;showChange(false);});
-$('cc-cancel').addEventListener('click',()=>{$('cc-form').hidden=true;$('login-form').hidden=false;enter();});
+$('cc-cancel').addEventListener('click',()=>{$('cc-form').hidden=true;$('login-form').hidden=false;if(S&&S.clave){api('datos').then(enter).catch(()=>{});}});
 $('cc-form').addEventListener('submit',async ev=>{
   ev.preventDefault();const n=$('cc-nueva').value;
   if(n!==$('cc-rep').value){$('cc-err').textContent='Las dos claves no coinciden.';return;}
   if(n.length<8){$('cc-err').textContent=errMsg({code:'clave_debil'});return;}
   $('cc-btn').disabled=true;
-  try{await api('cambiarClave',{nueva:n});S.clave=n;await api('datos');sessionStorage.setItem('centopex-sesion',JSON.stringify(S));$('cc-form').hidden=true;$('login-form').hidden=false;enter();}
+  try{await api('cambiarClave',{nueva:n});S.clave=n;const jd=await api('datos');sessionStorage.setItem('centopex-sesion',JSON.stringify(S));$('cc-form').hidden=true;$('login-form').hidden=false;enter(jd);}
   catch(e){$('cc-err').textContent=errMsg(e);}
   finally{$('cc-btn').disabled=false;}
 });
