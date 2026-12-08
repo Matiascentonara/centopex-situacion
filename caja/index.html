@@ -209,6 +209,7 @@ h1,h2,h3{letter-spacing:-.01em}
     <button role="tab" aria-selected="false" data-tab="dir" hidden>Dirección</button><button role="tab" aria-selected="false" data-tab="com" hidden>Comisiones</button><button role="tab" aria-selected="true" data-tab="caja">Arqueo de caja</button>
     <button role="tab" aria-selected="false" data-tab="disp">Disponibilidades</button>
     <button role="tab" aria-selected="false" data-tab="bancos">Bancos</button>
+    <button role="tab" aria-selected="false" data-tab="cons">Consultar arqueos</button>
     <button role="tab" aria-selected="false" data-tab="mes">Cashflow del mes</button><button role="tab" aria-selected="false" data-tab="fcf">Free cash flow</button><button role="tab" aria-selected="false" data-tab="prov">Proveedores</button><button role="tab" aria-selected="false" data-tab="ent">Entregas</button><button role="tab" aria-selected="false" data-tab="res">Resultados</button><button role="tab" aria-selected="false" data-tab="vend" hidden data-oculta="1">Vendedores</button>
   </nav>
 
@@ -327,6 +328,16 @@ h1,h2,h3{letter-spacing:-.01em}
         <tbody id="hist-body"></tbody>
       </table>
       <div class="empty" id="hist-empty">Todavía no hay arqueos guardados.</div>
+    </section>
+  </section>
+
+  <section id="t-cons" role="tabpanel" hidden>
+    <section class="sheet hist">
+      <h2>Consultar arqueos</h2>
+      <p class="hint">Solo lectura, no hace falta cargar nada. Tocá un arqueo para ver cómo quedó y los movimientos de Netegia entre ese arqueo y el anterior de la misma caja.</p>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-end;margin:.4rem 0 .8rem"><label class="f">Caja <select id="cons-caja"><option value="">Todas las cajas</option></select></label><label class="f">Desde <input type="date" id="cons-desde"></label></div>
+      <div style="overflow:auto"><table><thead><tr><th>Fecha</th><th>Caja</th><th class="r">Inicial</th><th class="r">Ingresos</th><th class="r">Egresos</th><th class="r">Contado</th><th class="r">Diferencia</th><th>Estado</th><th>Arqueó</th></tr></thead><tbody id="cons-body"></tbody></table></div>
+      <div class="empty" id="cons-empty">No hay arqueos para mostrar.</div>
     </section>
   </section>
 
@@ -883,7 +894,7 @@ function collect(){
   const sisN=ss?num(ss):0, pendI=ingresos.filter(r=>r.nx!=='ok'&&!esReciboTxt(r.recibo)).reduce((s,r)=>s+r.monto,0), pendE=egresos.filter(r=>r.nx!=='ok').reduce((s,r)=>s+r.monto,0);
   const teorico=sisN>0?Math.round((sisN+pendI-pendE)*100)/100:saldoInicial+ti-te,diferencia=contado-teorico,tol=D.config.tolerancia;
   const prev=D.arqueos.find(h=>h.id===CUR)||{};
-  return {empresa:window.CAJA_EMP||'Centopex',id:CUR||($('fecha').value+'-'+Date.now()),creado:prev.creado||null,fecha:$('fecha').value,responsable:$('responsable').value.trim(),controlo:$('controlo').value.trim(),saldoInicial,saldoSistema:ss===''?null:num(ss),
+  return {empresa:window.CAJA_EMP||'Centopex',caja:prev.caja||window.CAJA_FIJA||(($('nx-caja')&&$('nx-caja').value)||''),id:CUR||($('fecha').value+'-'+Date.now()),creado:prev.creado||null,fecha:$('fecha').value,responsable:$('responsable').value.trim(),controlo:$('controlo').value.trim(),saldoInicial,saldoSistema:ss===''?null:num(ss),
     conteo,monedas,contado,ingresos,egresos,totalIngresos:ti,totalEgresos:te,teorico,diferencia,estado:Math.abs(diferencia)<=tol?'ok':diferencia<0?'falt':'sob',obs:$('obs').value.trim(),usd:collectUsd()};
 }
 function calc(){
@@ -1086,13 +1097,15 @@ $('disp-emp').addEventListener('change',()=>{if(seleccionarEmpresa($('disp-emp')
     (BK.cajas||[]).forEach(b=>{if(fija&&b.cuenta!==fija)return;if(!ro&&!(RB&&RB.cajas||[]).some(c=>c.nombre===b.cuenta))return;const c=add('C',b.cuenta);c[b.moneda]=b.saldo;});
     (BK.bancos||[]).forEach(b=>{const c=add('B',b.cuenta);c[b.moneda]=b.saldo;});
     return Object.values(m).sort((a,b)=>a.tipo===b.tipo?(a.cuenta<b.cuenta?-1:1):(a.tipo==='C'?-1:1));}
+  const destOpts=()=>[...((RB&&RB.cajas)||[]).map(c=>'<option value="CAJA:'+c.id+':">Caja · '+h(c.nombre)+'</option>'),...((RB&&RB.bancos)||[]).map(b=>'<option value="BANCO:'+b.id+':'+(b.usd?'USD':'ARS')+'">Banco · '+h(b.nombre)+(b.usd?' (US$)':'')+'</option>')].join('');
   function pintar(){const cs=cuentas();const card=c=>'<button type="button" class="tile" data-bk="'+h(c.key)+'" style="text-align:left;cursor:pointer;'+(c.key===SEL?'outline:3px solid #8c6239;':'')+'"><div class="k">'+(c.tipo==='C'?'Caja · ':'Banco · ')+h(c.cuenta)+'</div><div class="v">'+(c.ARS!=null?fmt(c.ARS):'—')+'</div><div class="sub">'+(c.USD!=null?fmtU(c.USD):'sin cuenta en USD')+'</div></button>';
     $('bk-cards').innerHTML='<h3 style="margin:.2rem 0 .4rem;width:100%">Cajas</h3>'+cs.filter(c=>c.tipo==='C').map(card).join('')+'<h3 style="margin:.8rem 0 .4rem;width:100%">Bancos y billeteras</h3>'+cs.filter(c=>c.tipo==='B').map(card).join('');
     if(!SEL){$('bk-det').innerHTML='<p class="sub">Elegí una caja o un banco para ver sus movimientos y registrar ingresos o egresos.</p>';return;}
     const c=cs.find(x=>x.key===SEL);if(!c){SEL='';return pintar();}
     const mv=(BK.movs||[]).filter(m=>(m.tipo==='CAJA'?'C:'+m.cuenta:'B:'+base(m.cuenta))===SEL).sort((a,b)=>a.fecha<b.fecha?1:-1).slice(0,80);
     $('bk-det').innerHTML='<h3 style="margin:.4rem 0">'+(c.tipo==='C'?'Caja · ':'Banco · ')+h(c.cuenta)+(soloLect()?' <span class="sub">(solo lectura)</span>':'')+'</h3><div style="display:'+(soloLect()?'none':'flex')+';gap:.5rem;flex-wrap:wrap;align-items:flex-end">'
-     +'<label class="f">Tipo<select id="bk-tipo"><option value="EGRESO">Egreso (sale)</option><option value="INGRESO">Ingreso (entra)</option></select></label>'
+     +'<label class="f">Tipo<select id="bk-tipo"><option value="EGRESO">Egreso (sale)</option><option value="INGRESO">Ingreso (entra)</option><option value="PASE">Pase a otra caja o banco</option></select></label>'
+     +'<label class="f" id="bk-l-dest" hidden>Hacia<select id="bk-dest"><option value="">Elegí…</option>'+destOpts()+'</select></label>'
      +'<label class="f">Moneda<select id="bk-mon"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>'
      +'<label class="f">Monto<input id="bk-monto" inputmode="decimal" placeholder="0" style="width:9rem"></label>'
      +'<label class="f">Cuenta de gasto<select id="bk-g"><option value="">—</option>'+((RB&&RB.gastos)||[]).map(x=>'<option value="'+x.id+'">'+h(x.nombre)+'</option>').join('')+'</select></label>'
@@ -1107,12 +1120,17 @@ $('disp-emp').addEventListener('change',()=>{if(seleccionarEmpresa($('disp-emp')
     const esCaja=SEL.startsWith('C:'),nom=SEL.slice(2);let cta;
     if(esCaja)cta=(RB.cajas||[]).find(x=>x.nombre===nom);else cta=(RB.bancos||[]).find(x=>base(x.nombre)===nom&&!!x.usd===(mon==='USD'));
     if(!cta){$('bk-st2').textContent=esCaja?'No encontré la caja en Netegia.':'Este banco no tiene cuenta en '+(mon==='USD'?'dólares':'pesos')+' en Netegia.';return;}
-    if(!confirm((tipo==='EGRESO'?'Egreso':'Ingreso')+' de '+(mon==='USD'?fmtU(monto):fmt(monto))+' en '+(esCaja?'caja ':'')+cta.nombre+' ('+((BK&&BK.empresa)||empB())+')'+(det?' · '+det:'')+'. ¿Lo cargo en Netegia?'))return;
+    let dst=null;if(tipo==='PASE'){const p=($('bk-dest').value||'').split(':');dst={tipo:p[0],id:+p[1],mon:p[2],nombre:$('bk-dest').selectedOptions[0]?$('bk-dest').selectedOptions[0].text:''};
+      if(!dst.id){$('bk-st2').textContent='Elegí a dónde va el pase.';return;}
+      if(dst.tipo==='BANCO'&&dst.mon!==mon){$('bk-st2').textContent='Esa cuenta de banco es en '+(dst.mon==='USD'?'dólares':'pesos')+'. Cambiá la moneda o elegí otra cuenta.';return;}
+      if(dst.tipo===(esCaja?'CAJA':'BANCO')&&dst.id===cta.id){$('bk-st2').textContent='Desde y hacia no pueden ser la misma cuenta.';return;}}
+    if(!confirm((tipo==='PASE'?'Pase':tipo==='EGRESO'?'Egreso':'Ingreso')+' de '+(mon==='USD'?fmtU(monto):fmt(monto))+' en '+(esCaja?'caja ':'')+cta.nombre+' ('+((BK&&BK.empresa)||empB())+')'+(det?' · '+det:'')+(dst?' → '+dst.nombre:'')+'. ¿Lo cargo en Netegia?'))return;
     b.disabled=true;$('bk-st2').textContent='Cargando en Netegia…';
     try{const k='bk-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);const quien=(S&&S.usuario)||'';
-      const j=await api('egresosNetegia',{empresa:(BK&&BK.empresa)||empB(),items:[{clave:k,mov:tipo,tipo:esCaja?'CAJA':'BANCO',cuentaId:cta.id,cuentaGastoId:$('bk-g').value?+$('bk-g').value:null,monto,moneda:mon,fecha:today()+'T'+new Date().toTimeString().slice(0,8),obs:(det||((tipo==='EGRESO'?'Egreso':'Ingreso')+(esCaja?' de caja':' de banco')))+' · '+quien}]});
-      const r=(j.res||[])[0]||{};if(!r.ok)throw new Error(r.error||('HTTP '+r.code));$('bk-st2').textContent='✓ Cargado en Netegia.';await cargar();}
+      const j=await api('egresosNetegia',{empresa:(BK&&BK.empresa)||empB(),items:dst?[{clave:k+'-o',mov:'EGRESO',tipo:esCaja?'CAJA':'BANCO',cuentaId:cta.id,cuentaGastoId:null,monto,moneda:mon,fecha:today()+'T'+new Date().toTimeString().slice(0,8),obs:'Pase a '+dst.nombre+(det?' · '+det:'')+' · '+quien},{clave:k+'-d',mov:'INGRESO',tipo:dst.tipo,cuentaId:dst.id,cuentaGastoId:null,monto,moneda:mon,fecha:today()+'T'+new Date().toTimeString().slice(0,8),obs:'Pase desde '+(esCaja?'Caja · ':'Banco · ')+cta.nombre+(det?' · '+det:'')+' · '+quien}]:[{clave:k,mov:tipo,tipo:esCaja?'CAJA':'BANCO',cuentaId:cta.id,cuentaGastoId:$('bk-g').value?+$('bk-g').value:null,monto,moneda:mon,fecha:today()+'T'+new Date().toTimeString().slice(0,8),obs:(det||((tipo==='EGRESO'?'Egreso':'Ingreso')+(esCaja?' de caja':' de banco')))+' · '+quien}]});
+      const er=(j.res||[]).filter(x=>!x.ok);if(!(j.res||[]).length||er.length)throw new Error(er.map(x=>x.error||('HTTP '+x.code)).join(' · ')+((j.res||[]).length>er.length?' (se cargó una parte: revisá en Netegia)':''));$('bk-st2').textContent='✓ Cargado en Netegia.';await cargar();}
     catch(x){$('bk-st2').textContent='Error: '+(x&&x.message?x.message:errMsg(x));}finally{b.disabled=false;}});
+  document.addEventListener('change',e=>{if(e.target&&e.target.id==='bk-tipo'){const l=$('bk-l-dest');if(l)l.hidden=e.target.value!=='PASE';}});
   $('bk-act').addEventListener('click',cargar);
   $('bk-emp').addEventListener('change',()=>{
     if(!(S&&S.empresa)&&!seleccionarEmpresa(empB(),'bancos'))return;
@@ -1120,6 +1138,49 @@ $('disp-emp').addEventListener('change',()=>{if(seleccionarEmpresa($('disp-emp')
   });
   document.addEventListener('caja-empresa',e=>{limpiar();if(!e.detail.inicial&&e.detail.origen!=='bancos'&&!$('t-bancos').hidden)cargar();});
   {const tb=document.querySelector('[data-tab="bancos"]');if(tb){tb.textContent='Bancos y cajas';tb.addEventListener('click',()=>{if(!(S&&S.empresa)&&window.EMP_DIR)$('bk-emp').value=window.EMP_DIR;if(!BK||BK.empresa!==empB())cargar();});}}
+})();
+
+/* ---------- Consultar arqueos (solo lectura): arqueos anteriores y movimientos de Netegia ---------- */
+(function(){
+  if(!$('t-cons')) return;
+  const quien=a=>(a.guardadoPor||'')+' '+(a.responsable||'');
+  const cajaDe=a=>a.caja||(/hugo/i.test(quien(a))?'CAJA BENAVIDEZ':/ignacio|juli/i.test(quien(a))?'CAJA FATIMA':/yan/i.test(quien(a))?'CAJA GENERAL':'Sin caja');
+  const todos=()=>((D&&(D.__arqAll||D.arqueos))||[]).filter(a=>(a.empresa||'Centopex')===(window.CAJA_EMP||'Centopex'));
+  const loc=iso=>{try{return new Date(iso).toLocaleString('sv-SE',{timeZone:'America/Argentina/Buenos_Aires'}).replace(' ','T').slice(0,16);}catch(e){return '';}};
+  function pintar(){
+    const lista=todos(),cajas=[...new Set(lista.map(cajaDe))].sort(),sel=$('cons-caja'),prev=sel.value;
+    sel.replaceChildren(new Option('Todas las cajas',''),...cajas.map(c=>new Option(c,c)));sel.value=cajas.includes(prev)?prev:'';
+    const f=sel.value,desde=$('cons-desde').value;
+    const rows=lista.filter(a=>(!f||cajaDe(a)===f)&&(!desde||a.fecha>=desde)).sort((x,y)=>ord(x)<ord(y)?1:-1);
+    const tb=$('cons-body');tb.replaceChildren();$('cons-empty').hidden=rows.length>0;
+    rows.forEach(h=>{
+      const tr=el('tr');tr.style.cursor='pointer';
+      [fdate(h.fecha)+(h.hora?' '+h.hora:''),cajaDe(h),fmt(h.saldoInicial),fmt(h.totalIngresos),fmt(h.totalEgresos),fmt(h.contado),(h.diferencia>0?'+':'')+fmt(h.diferencia)].forEach((t,i)=>tr.append(el('td',{class:i>=2?'r':'',text:t})));
+      tr.append(el('td',{},[el('span',{class:'pill '+h.estado,text:h.estado==='ok'?'Sin diferencias':h.estado==='falt'?'Faltante':'Sobrante'})]),el('td',{text:h.responsable||'—'}));
+      const det=detalleRow(h,tr);
+      const mvTr=el('tr');mvTr.hidden=true;const td=el('td');td.colSpan=9;td.style.cssText='padding:.6rem 1rem;background:var(--bg2,rgba(127,127,127,.06))';mvTr.append(td);
+      tr.addEventListener('click',async()=>{const abierto=!mvTr.hidden;det.hidden=abierto;mvTr.hidden=abierto;const b=tr.querySelector('button');if(b)b.textContent=abierto?'▸':'▾';
+        if(abierto||td.dataset.ok)return;td.textContent='Trayendo los movimientos de Netegia…';
+        try{await movs(h,td);td.dataset.ok='1';}catch(e){td.textContent='No se pudieron traer los movimientos: '+errMsg(e);}});
+      tb.append(tr,det,mvTr);
+    });
+  }
+  async function movs(h,td){
+    const caja=cajaDe(h);if(!/^CAJA/i.test(caja)){td.textContent='No se sabe de qué caja es este arqueo, así que no puedo traer sus movimientos.';return;}
+    const mismos=todos().filter(a=>cajaDe(a)===caja).sort((x,y)=>ord(x)<ord(y)?-1:1),i=mismos.findIndex(a=>a.id===h.id),prev=i>0?mismos[i-1]:null;
+    const desde=prev?(prev.creado?loc(prev.creado):prev.fecha+'T23:59'):h.fecha+'T00:00',hasta=h.creado?loc(h.creado):h.fecha+'T23:59';
+    const j=await api('saldosNetegia',{empresa:window.CAJA_EMP||'Centopex',caja,desde});
+    const ms=((j.saldos&&j.saldos.movimientos)||[]).filter(m=>String(m.fecha).slice(0,16)<=hasta).sort((a,b)=>a.fecha<b.fecha?-1:1);
+    const fm=m=>m.moneda==='USD'?fmtU2(Math.abs(m.monto)):fmt(Math.abs(m.monto));
+    const ars=ms.filter(m=>m.moneda!=='USD'),ent=ars.filter(m=>m.monto>0).reduce((s,m)=>s+m.monto,0),sal=ars.filter(m=>m.monto<0).reduce((s,m)=>s-m.monto,0);
+    td.innerHTML='<b>Movimientos de Netegia · '+esc(caja)+'</b> <span class="sub">del '+esc(nxFechaTxt(desde))+' al '+esc(nxFechaTxt(hasta))+(prev?' (desde el arqueo anterior)':'')+'</span>'
+      +(ms.length?'<div style="overflow:auto"><table style="width:100%;margin-top:.4rem"><tr><th>Fecha</th><th>Concepto</th><th>Detalle</th><th>Comprobante</th><th class="r">Entra</th><th class="r">Sale</th></tr>'
+      +ms.map(m=>'<tr><td>'+esc(nxFechaTxt(m.fecha))+'</td><td>'+esc(m.concepto||'')+'</td><td>'+esc(String(m.observacion||'').replace(/\s*\[ref:[^\]]*\]/,''))+'</td><td>'+esc(String(m.documento||'').replace(/\(.*\)$/,''))+'</td><td class="r">'+(m.monto>0?fm(m):'')+'</td><td class="r">'+(m.monto<0?fm(m):'')+'</td></tr>').join('')
+      +'<tr><td colspan="4"><b>Total en pesos</b></td><td class="r"><b>'+fmt(ent)+'</b></td><td class="r"><b>'+fmt(sal)+'</b></td></tr></table></div>':'<p class="sub" style="margin:.4rem 0 0">No hubo movimientos en Netegia en ese período.</p>');
+  }
+  $('cons-caja').addEventListener('change',pintar);$('cons-desde').addEventListener('change',pintar);
+  document.querySelectorAll('[data-tab="cons"]').forEach(b=>b.addEventListener('click',pintar));
+  document.addEventListener('caja-empresa',()=>{if(!$('t-cons').hidden)pintar();});
 })();
 
 /* ---------- Pasar fondos y egresos de banco (se cargan en Netegia) ---------- */
@@ -1721,7 +1782,7 @@ function renderAll(resetArqueo){
     S.empresa=(j&&j.empresa)||'';window.CAJA_FIJA=(j&&j.caja)||'';
     let emp=S.empresa||window.CAJA_EMP;try{if(!S.empresa)emp=sessionStorage.getItem('empDir')||emp;}catch(_){}
     seleccionarEmpresa(emp,'inicio',true);const r=_e.apply(this,arguments);
-    try{ if(ROLC==='cajero'){document.querySelectorAll('[role="tab"][data-tab]').forEach(t=>{t.hidden=!(t.dataset.tab==='caja'||(j&&j.verDisp&&(t.dataset.tab==='disp'||t.dataset.tab==='bancos')));});
+    try{ if(ROLC==='cajero'){document.querySelectorAll('[role="tab"][data-tab]').forEach(t=>{t.hidden=!(t.dataset.tab==='caja'||(j&&j.verDisp&&(t.dataset.tab==='disp'||t.dataset.tab==='bancos'||t.dataset.tab==='cons')));});
  window.VERDISP=!!(j&&j.verDisp); if(j&&j.cajas&&j.cajas.length>1){S.cajas=j.cajas;if(!document.getElementById('cj-multi')){const lab=document.createElement('label');lab.className='f';lab.id='cj-multi';lab.style.cssText='display:inline-flex;gap:.4rem;align-items:center;margin:.3rem 0 .8rem;font-weight:700';lab.innerHTML='Caja <select id="cj-multi-s">'+j.cajas.map(x=>'<option value="'+x[0]+'">'+x[0]+' · '+x[1]+'</option>').join('')+'</select>';const ref=document.getElementById('caja-emp')||document.querySelector('#t-caja .card');if(ref&&ref.parentNode)ref.parentNode.insertBefore(lab,ref);const s=document.getElementById('cj-multi-s');s.value=S.empresa||j.empresa;s.onchange=()=>{S.empresa=s.value;try{NXREF=null;}catch(_){}const c=$('nx-caja');if(c){c.replaceChildren(new Option(window.CAJA_FIJA||'CAJA FATIMA',window.CAJA_FIJA||'CAJA FATIMA'));}if($('saldo-sistema'))$('saldo-sistema').value='';if($('nx-status'))$('nx-status').textContent='Caja '+s.value+' · '+(window.CAJA_FIJA||'')+'. Tocá Traer de Netegia.';};}} {const l=$('nx-emp-l');if(l)l.hidden=true;const l2=$('bk-emp-l');if(l2){l2.hidden=!(j&&j.verDisp);const se=$('bk-emp');if(se&&j&&j.empresa)se.value=j.empresa;}const l3=$('disp-emp-l');if(l3)l3.hidden=true;}
  if(j&&j.caja){window.CAJA_FIJA=j.caja;const s=$('nx-caja');if(s){const fija=()=>{if(![...s.options].some(o=>o.value===j.caja))s.append(new Option(j.caja,j.caja));if(s.value!==j.caja)s.value=j.caja;s.disabled=true;};fija();new MutationObserver(fija).observe(s,{childList:true});}}const b=document.querySelector('[data-tab="caja"]');b&&b.click();} pintarSel(); }catch(e){} return r;};}
 })();
