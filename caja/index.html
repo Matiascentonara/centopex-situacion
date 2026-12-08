@@ -1204,7 +1204,7 @@ $('disp-emp').addEventListener('change',()=>{if(seleccionarEmpresa($('disp-emp')
     const bancos=R.bancos.filter(b=>!!b.usd===usd);
     const de=$('mv-de'),a=$('mv-a'),g=$('mv-g');
     if(tipo==='eb'){de.replaceChildren(...opt(bancos,'Banco · ','BANCO'));$('mv-l-a').hidden=true;$('mv-l-g').hidden=false;g.replaceChildren(new Option('Cuenta de gasto…',''),...R.gastos.map(x=>new Option(x.nombre,String(x.id))));}
-    else{const todas=[...opt(R.cajas,'Caja · ','CAJA'),...(puedeBanco()?opt(bancos,'Banco · ','BANCO'):[])];de.replaceChildren(...todas.map(o=>new Option(o.text,o.value)));a.replaceChildren(...todas.map(o=>new Option(o.text,o.value)));$('mv-l-a').hidden=false;$('mv-l-g').hidden=true;
+    else{const todas=[...opt(R.cajas,'Caja · ','CAJA'),...(puedeBanco()?opt(bancos,'Banco · ','BANCO'):[])];de.replaceChildren(...todas.filter(o=>!(window.CAJA_FIJA&&!window.VERDISP)||o.text==='Caja · '+window.CAJA_FIJA).map(o=>new Option(o.text,o.value)));a.replaceChildren(...todas.map(o=>new Option(o.text,o.value)));$('mv-l-a').hidden=false;$('mv-l-g').hidden=true;
       if(window.CAJA_FIJA){const c=R.cajas.find(x=>x.nombre===window.CAJA_FIJA);if(c)de.value='CAJA:'+c.id;}}}
   ['mv-tipo','mv-m'].forEach(id=>$(id).addEventListener('change',()=>llenar().catch(e=>{$('mv-st').textContent=errMsg(e);})));
   $('mv-de').addEventListener('focus',()=>{if(!$('mv-de').options.length)llenar().catch(e=>{$('mv-st').textContent=errMsg(e);});});
