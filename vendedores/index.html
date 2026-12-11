@@ -1672,7 +1672,7 @@ render();
       if(window.__VL_LISTO){try{sessionStorage.setItem('vl-ok','1');}catch(e){} location.reload();return;}
       window.__VL_LISTO=true;
       var DS=window.__DS; ['resumen','pendientes','productos','detalleCodigos'].forEach(function(k){DS[k]=j.ds[k]||[];});try{window.__COBANT=j.ds.cobradoAnterior||[];window.__COBANT_MES=j.ds.mes;window.__COBINFO={abierto:j.ds.mesAbierto||null,cortes:j.ds.cortes||{}};if(window.pintarCobAnt)window.pintarCobAnt();}catch(e){}
-      window.AUTH={email:S.u,name:S.nombre||S.u,role:j.rol==='director'?'admin':'seller',seller:j.rol==='director'?null:(j.seller||null),active:1,id:S.u,csrf:'same-origin'};window.SERVER_REV=1;window.CLOSED=[];
+      window.SOLO_PAGOS=!!j.soloPagos;window.AUTH={email:S.u,name:S.nombre||S.u,role:j.rol==='director'?'admin':'seller',seller:j.rol==='director'?null:(j.seller||null),active:1,id:S.u,csrf:'same-origin'};window.SERVER_REV=1;window.CLOSED=[];
       var est=j.estado||{},ep=document.getElementById('cn-payment-state'),em=document.getElementById('cn-month-state');
       if(ep&&est.pagos)ep.textContent=est.pagos; if(em&&est.mensual)em.textContent=est.mensual;
       window.queueSave=function(){ if(window.AUTH.role!=='admin')return; var a=document.getElementById('cn-payment-state'),b=document.getElementById('cn-month-state');
@@ -1702,7 +1702,7 @@ render();
 
 ;window.pintarCobAnt=function(){var l=window.__COBANT||[],mes=window.__COBANT_MES||'',inf=window.__COBINFO||{},cortes=inf.cortes||{},ab=inf.abierto;var b=document.getElementById('vl-cobant');if(!b){b=document.createElement('div');b.id='vl-cobant';b.style.cssText='margin:10px auto;max-width:1200px;padding:12px 16px;border:2px solid #2e7d32;border-radius:12px;background:#f1f8f1;font:14px system-ui';var bar=document.getElementById('vl-bar');(bar&&bar.parentNode?bar.parentNode:document.body).insertBefore(b,bar?bar.nextSibling:document.body.firstChild);}
  var f=function(n){return '$ '+Math.round(n).toLocaleString('es-AR');},dd=function(s){return s?s.slice(8,10)+'/'+s.slice(5,7):'';},nm=function(m){return m?['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][+m.slice(5,7)-1]+' '+m.slice(0,4):'';};
- var dir=window.AUTH&&window.AUTH.role==='admin',tot=l.reduce(function(a,x){return a+Number(x.comision||0);},0);
+ var dir=window.AUTH&&window.AUTH.role==='admin'&&!window.SOLO_PAGOS,tot=l.reduce(function(a,x){return a+Number(x.comision||0);},0);
  var est=cortes[mes]?'Liquidación de '+nm(mes)+' cerrada el '+dd(cortes[mes])+': sus números quedan fijos y lo que no se había cobrado se paga en el mes en que se cobre.':(mes===ab?'Liquidación de '+nm(mes)+' abierta: lo que se cobre de lo retenido en meses anteriores se suma acá hasta que la cierres.':(ab&&mes>ab?'Primero hay que cerrar '+nm(ab)+'.':''));
  var btn=(dir&&mes===ab&&!cortes[mes])?' <button type="button" id="vl-cerrar" style="margin-left:8px;padding:5px 12px;border-radius:8px;border:1px solid #2e7d32;background:#2e7d32;color:#fff;cursor:pointer;font-weight:600">Cerrar liquidación de '+nm(mes)+'</button>':'';
  var head='<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center"><b style="color:#2e7d32;font-size:15px">Retenido de meses anteriores ya cobrado · '+l.length+' factura(s)</b><span><b>Comisión sumada a este mes: '+f(tot)+'</b>'+btn+'</span></div><div style="font-size:12px;color:#555;margin-top:3px">'+est+(l.length?' Ya está incluida en "A cobrar" de cada vendedor.':'')+'</div>';
