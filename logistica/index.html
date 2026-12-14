@@ -45,6 +45,12 @@ header.top button{background:transparent;color:#fff;border:2px solid #fff;border
 .grp h2{margin:0;font-size:1.2rem;flex:1}
 .card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
 .card.Entregado{background:var(--okbg);border-color:#b9dcc4}
+.card.Entregado .where,.card.Entregado .what{text-decoration:line-through;color:#557a60}
+.card.Entregado .ord{background:var(--ok)}
+.mv{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.mv button{width:46px;height:38px;border-radius:10px;border:2px solid var(--line);background:#fff;font-size:1.1rem;font-weight:800}
+.chof{margin-top:6px;font-size:.95rem;font-weight:700;border:2px solid var(--line);border-radius:10px;padding:6px 8px;background:#fff;max-width:100%}
+.card.Entregado .chof{opacity:.6}
 .card.Cancelado{opacity:.55}
 .card .row1{display:flex;gap:10px;align-items:flex-start}
 .ord{min-width:46px;height:46px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.2rem}
@@ -278,23 +284,27 @@ function pintar(){
 function pintarLista(lista,atrasadas){
   const box=$('d-list');
   if(!lista.length){box.innerHTML='<div class="empty">No hay entregas para este día.<br><br><button class="btn pri solo-edit" onclick="nuevaPara()">➕ Cargar una entrega</button></div>';return;}
-  const grupos={};lista.forEach(e=>{const k=(atrasadas?corto(e.fecha)+' · ':'')+(e.vehiculo||'Sin vehículo');(grupos[k]=grupos[k]||[]).push(e);});
+  const grupos={};lista.forEach(e=>{const k=(atrasadas?corto(e.fecha)+' · ':'')+(e.vehiculo||'Sin vehículo')+(e.chofer?' · '+e.chofer:'');(grupos[k]=grupos[k]||[]).push(e);});
   let html='';
   Object.keys(grupos).sort().forEach(k=>{
-    const g=grupos[k].sort((a,b)=>(Number(a.orden)||99)-(Number(b.orden)||99));
+    const g=grupos[k].sort((a,b)=>(/entregado/i.test(a.estado||'')-/entregado/i.test(b.estado||''))||(Number(a.orden)||99)-(Number(b.orden)||99));
     const vivas=g.filter(e=>!/cancelado/i.test(e.estado||''));
     html+='<div class="grp"><h2>🚚 '+esc(k)+' · '+vivas.length+' entrega(s)</h2>'+'<button class="btn sm noprint solo-edit" data-todos="'+esc(k)+'">☑ Seleccionar todas</button>'+(atrasadas?'':'<button class="btn wa sm noprint solo-edit" data-ruta="'+esc(k)+'">📲 Hoja de ruta por WhatsApp</button>')+'</div>';
-    g.forEach(e=>html+=tarjeta(e));
+    g.forEach((e,i)=>html+=tarjeta(e,k,i,g.length));
   });
   if(atrasadas)html='<div class="grp"><h2>Entregas atrasadas</h2><button class="btn sm" onclick="pintar()">Volver al día</button></div>'+html;
   box.innerHTML=html;
   box.querySelectorAll('[data-ruta]').forEach(b=>b.onclick=()=>mandarRuta(grupos[b.dataset.ruta]));
   box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>accion(b.dataset.a,b.dataset.id));
+  box.querySelectorAll('[data-chof]').forEach(c=>c.onchange=async()=>{let v=c.value;if(v==='__otro'){v=(prompt('Nombre del chofer')||'').trim();if(!v){pintar();return;}}await guardar([{id:c.dataset.chof,chofer:v}],v?'Chofer: '+v:'Sin chofer');});
+  box.querySelectorAll('[data-up],[data-dn]').forEach(b=>b.onclick=()=>mover(grupos[b.dataset.g],b.dataset.up||b.dataset.dn,b.dataset.up?-1:1));
   box.querySelectorAll('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);barSel();});
   box.querySelectorAll('[data-todos]').forEach(b=>b.onclick=()=>{(grupos[b.dataset.todos]||[]).filter(e=>!/entregado|cancelado/i.test(e.estado||'')).forEach(e=>SEL.add(e.id));pintar();});
   barSel();
 }
 let SEL=new Set();
+function choferOpts(v){const l=(D.listas&&D.listas.choferes)||[];const arr=l.slice();if(v&&!arr.includes(v))arr.push(v);return '<option value="">🚛 Chofer: sin asignar</option>'+arr.map(x=>'<option value="'+esc(x)+'"'+(x===v?' selected':'')+'>🚛 Chofer: '+esc(x)+'</option>').join('')+'<option value="__otro">➕ Otro chofer…</option>';}
+async function mover(g,id,dir){const vivos=(g||[]).filter(e=>!/entregado|cancelado/i.test(e.estado||''));const i=vivos.findIndex(e=>e.id===id),j=i+dir;if(i<0||j<0||j>=vivos.length)return;const t=vivos[i];vivos[i]=vivos[j];vivos[j]=t;const items=vivos.map((e,n)=>({id:e.id,orden:String(n+1)})).filter(it=>String(buscar(it.id).orden||'')!==it.orden);if(items.length)await guardar(items,'Orden actualizado');}
 function docLink(id){return 'https://vip.netegia.com.ar/gestion/app/visualizacion-de-documento?id='+encodeURIComponent(id)+'&clase=ComprobanteNacional';}
 function barSel(){const ids=[...SEL].filter(id=>buscar(id));SEL=new Set(ids);$('sel-n').textContent=ids.length+' seleccionada(s)';$('selbar').classList.toggle('on',ids.length>0&&!document.body.classList.contains('ro'));}
 function esSi(v){return /^s/i.test(String(v||'').trim());}
@@ -316,17 +326,17 @@ function pintarCal(){const h=hoyIso();if(!CAL0)CAL0=lunes(h);let html=['lun','ma
  $('c-grid').innerHTML=html;$('c-leyenda').innerHTML=Object.keys(tot).map(v=>'<span class="vh" style="background:'+vcol(v)+'">'+esc(v)+'</span>').join(' ');
  $('c-grid').querySelectorAll('[data-d]').forEach(c=>c.onclick=()=>{DIA=c.dataset.d;tab('dia');pintar();});}
 function lugar(e){return [e.barrio,e.lote?'lote '+e.lote:'',e.direccion,e.zona].filter(x=>String(x||'').trim()).join(' · ');}
-function tarjeta(e){
+function tarjeta(e,gk,gi,gn){
   const est=e.estado||'Pendiente';
-  return '<div class="card '+esc(est)+'"><div class="row1"><div style="display:flex;flex-direction:column;align-items:center"><div class="ord">'+esc(e.orden||'·')+'</div><input type="checkbox" class="sel solo-edit noprint" data-sel="'+e.id+'"'+(SEL.has(e.id)?' checked':'')+' aria-label="Seleccionar"></div><div style="flex:1">'+
+  return '<div class="card '+esc(est)+'"><div class="row1"><div style="display:flex;flex-direction:column;align-items:center"><div class="ord">'+(/entregado/i.test(est)?'✔':esc(e.orden||'·'))+'</div><input type="checkbox" class="sel solo-edit noprint" data-sel="'+e.id+'"'+(SEL.has(e.id)?' checked':'')+' aria-label="Seleccionar">'+(gk!=null&&!/entregado|cancelado/i.test(est)?'<div class="mv solo-edit noprint"><button data-up="'+e.id+'" data-g="'+esc(gk)+'" title="Subir"'+(gi===0?' disabled style="opacity:.3"':'')+'>▲</button><button data-dn="'+e.id+'" data-g="'+esc(gk)+'" title="Bajar">▼</button></div>':'')+'</div><div style="flex:1">'+
     '<div class="where">'+esc(lugar(e)||'(falta dirección)')+'</div>'+
     '<div class="what">'+esc(e.material||'')+(e.cantidad?' — <b>'+esc(e.cantidad)+'</b>':'')+'</div>'+
-    '<div class="meta"><span class="chip '+esc(est)+'">'+esc(est)+'</span> '+(e.cliente?'👤 '+esc(e.cliente)+' ':'')+(e.telefono?'📞 '+esc(e.telefono)+' ':'')+(e.vendedor?'· Vendedor: '+esc(e.vendedor)+' ':'')+(e.chofer?'· Chofer: '+esc(e.chofer):'')+'</div><div class="meta">'+chequeos(e)+'</div>'+
+    '<div class="meta"><span class="chip '+esc(est)+'">'+esc(est)+'</span> '+(e.cliente?'👤 '+esc(e.cliente)+' ':'')+(e.telefono?'📞 '+esc(e.telefono)+' ':'')+(e.vendedor?'· Vendedor: '+esc(e.vendedor)+' ':'')+(e.chofer?'· Chofer: '+esc(e.chofer):'')+'</div><div class="meta">'+chequeos(e)+'</div>'+'<select class="chof solo-edit noprint" data-chof="'+e.id+'" aria-label="Chofer">'+choferOpts(e.chofer)+'</select>'+
     (e.obs?'<div class="note">📝 '+esc(e.obs)+'</div>':'')+(e.revisar?'<div class="note" style="background:var(--badbg);border-color:#e7b3b3">⚠ Revisar: '+esc(e.revisar)+'</div>':'')+(e.reprog?'<div class="meta">Venía del '+esc(corto(e.reprog)||e.reprog)+'</div>':'')+(e.docid?'<div class="links noprint"><a target="_blank" rel="noopener" href="'+docLink(e.docid)+'">📄 Ver factura '+esc(e.comprobante||'')+' en Netegia</a></div>':'')+
     '</div></div><div class="acts noprint">'+
     (/entregado/i.test(est)?'<button class="btn sm" data-a="deshacer" data-id="'+e.id+'">↩ No se entregó</button>':'<button class="btn ok" data-a="entregado" data-id="'+e.id+'">✔ Entregado</button>')+
-    (esSi(e.llamado)?'':'<button class="btn" data-a="cliok" data-id="'+e.id+'">☎ Cliente confirmó</button>')+
-    (privado(e)&&!esSi(e.barriook)?'<button class="btn" data-a="barriook" data-id="'+e.id+'">🏘 Barrio OK</button>':'')+
+    (esSi(e.llamado)||/entregado/i.test(est)?'':'<button class="btn" data-a="cliok" data-id="'+e.id+'">☎ Cliente confirmó</button>')+
+    (privado(e)&&!esSi(e.barriook)&&!/entregado/i.test(est)?'<button class="btn" data-a="barriook" data-id="'+e.id+'">🏘 Barrio OK</button>':'')+
     '<button class="btn" data-a="dia" data-id="'+e.id+'">📅 Cambiar día</button>'+
     (e.telefono?'<button class="btn wa" data-a="wa" data-id="'+e.id+'">💬 Avisar al cliente</button>':'')+
     '<button class="btn" data-a="editar" data-id="'+e.id+'">✏️ Editar</button>'+
@@ -355,7 +365,7 @@ $('sel-x').onclick=()=>{SEL.clear();pintar();};
 
 function mandarRuta(g){
   const lista=g.filter(e=>!/cancelado|entregado/i.test(e.estado||'')).sort((a,b)=>(Number(a.orden)||99)-(Number(b.orden)||99));
-  let t='*Hoja de ruta — '+diaTxt(DIA)+'*\n'+(g[0].vehiculo?'Vehículo: '+g[0].vehiculo+'\n':'')+'\n';
+  let t='*Hoja de ruta — '+diaTxt(DIA)+'*\n'+(g[0].vehiculo?'Vehículo: '+g[0].vehiculo+'\n':'')+(g[0].chofer?'Chofer: '+g[0].chofer+'\n':'')+'\n';
   lista.forEach((e,i)=>{t+=(e.orden||i+1)+') '+lugar(e)+'\n   '+(e.material||'')+(e.cantidad?' — '+e.cantidad:'')+'\n'+(e.cliente?'   Cliente: '+e.cliente+(e.telefono?' · '+e.telefono:'')+'\n':'')+(e.obs?'   Nota: '+e.obs+'\n':'')+'\n';});
   window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
 }
