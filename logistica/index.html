@@ -376,8 +376,8 @@ $('sel-x').onclick=()=>{SEL.clear();pintar();};
 function mandarRuta(g){
   const lista=g.filter(e=>!/cancelado|entregado/i.test(e.estado||'')).sort((a,b)=>(Number(a.orden)||99)-(Number(b.orden)||99));
   let t='*Hoja de ruta — '+diaTxt(DIA)+'*\n'+(g[0].vehiculo?'Vehículo: '+g[0].vehiculo+'\n':'')+(g[0].chofer?'Chofer: '+g[0].chofer+'\n':'')+'\n';
-  const vj=viajes(lista,capDe(g[0].vehiculo)),vid={};if(vj.length>1){vj.forEach((v,i)=>v.ord.forEach(e=>vid[e.id]=i+1));lista.splice(0,lista.length,...vj.flatMap(v=>v.ord));}let va=0;
-  lista.forEach((e,i)=>{if(vid[e.id]&&vid[e.id]!==va){t+=(va?'↩ *Vuelve a cargar*\n\n':'')+'*Viaje '+vid[e.id]+'*\n';va=vid[e.id];}t+=(vj.length>1?i+1:(e.orden||i+1))+') '+lugar(e)+'\n   '+(e.material||'')+(e.cantidad?' — '+e.cantidad:'')+'\n'+(e.cliente?'   Cliente: '+e.cliente+(e.telefono?' · '+e.telefono:'')+'\n':'')+(e.obs?'   Nota: '+e.obs+'\n':'')+'\n';});
+  const vj=viajes(lista,capDe(g[0].vehiculo));const pasos=vj.length>1||vj.some(v=>v.ord.some(x=>x.parte))?vj.flatMap((v,i)=>v.ord.map(x=>({e:x.e,v:i+1,p:x.parte?' (parte '+x.parte+' de '+x.de+')':''}))):lista.map(e=>({e,v:0,p:''}));let va=0;
+  pasos.forEach((x,i)=>{const e=x.e;if(x.v&&x.v!==va){t+=(va?'↩ *Vuelve a cargar*\n\n':'')+'*Viaje '+x.v+'*\n';va=x.v;}t+=(x.v?i+1:(e.orden||i+1))+') '+lugar(e)+x.p+'\n   '+(e.material||'')+(e.cantidad?' — '+e.cantidad:'')+'\n'+(e.cliente?'   Cliente: '+e.cliente+(e.telefono?' · '+e.telefono:'')+'\n':'')+(e.obs?'   Nota: '+e.obs+'\n':'')+'\n';});
   window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
 }
 
@@ -414,18 +414,28 @@ function ordenar(g){
   return out;
 }
 function viajes(g,cap){
-  // arma viajes: barrios cercanos hasta llenar el camión, vuelve a cargar y sale de nuevo
-  const capKg=cap?cap.kg:Infinity,pend=g.slice(),out=[];
+  // arma viajes: barrios cercanos hasta llenar el camión, vuelve a cargar y sale de nuevo.
+  // Barrio cerrado: el camión no puede ENTRAR con más de 4 TN arriba (cuenta todo lo que lleva).
+  // Por eso en cada viaje lo de barrios cerrados suma como máximo 4 TN y se entrega al final, después de los abiertos.
+  // Una entrega de más de 4 TN en barrio cerrado se parte en varios viajes.
+  const capKg=cap?cap.kg:Infinity,pend=[],out=[];
+  g.forEach(e=>{const w=(kilos(e)||{}).kg||0,c=!abierto(e);if(c&&w>BALANZA){const n=Math.ceil(w/BALANZA);for(let i=1;i<=n;i++)pend.push({e,w:w/n,c,parte:i,de:n});}else pend.push({e,w,c});});
   while(pend.length){
-    let pos=BASE,carga=0;const trip=[];
+    let pos=BASE,carga=0,cc=0;const trip=[];
     while(true){
       let best=-1,bd=1e9;
-      pend.forEach((e,i)=>{const w=(kilos(e)||{}).kg||0;if(trip.length&&carga+w>capKg)return;const gp=geo(e);const d=gp?dist(pos,gp):20;if(d<bd){bd=d;best=i;}});
-      if(best<0)break;const e=pend.splice(best,1)[0];trip.push(e);carga+=(kilos(e)||{}).kg||0;pos=geo(e)||pos;
+      pend.forEach((it,i)=>{if(trip.length&&carga+it.w>capKg)return;if(it.c&&trip.length&&cc+it.w>BALANZA)return;if(it.parte&&trip.some(t=>t.e===it.e))return;const gp=geo(it.e);const d=gp?dist(pos,gp):20;if(d<bd){bd=d;best=i;}});
+      if(best<0)break;const it=pend.splice(best,1)[0];trip.push(it);carga+=it.w;if(it.c)cc+=it.w;pos=geo(it.e)||pos;
     }
-    out.push({ord:ordenar(trip),kg:carga});
+    out.push({ord:ordenarIt(trip),kg:carga,kgCerr:cc});
   }
   return out;
+}
+function ordenarIt(trip){
+  // primero los abiertos (vecino más cercano), después los cerrados con el camión ya liviano
+  const res=[];let pos=BASE;
+  [trip.filter(t=>!t.c),trip.filter(t=>t.c)].forEach(grupo=>{const p=grupo.slice();while(p.length){let b=0,bd=1e9;p.forEach((t,i)=>{const d=dist(pos,geo(t.e));if(d<bd){bd=d;b=i;}});const t=p.splice(b,1)[0];res.push(t);pos=geo(t.e)||pos;}});
+  return res;
 }
 function planDia(dia){
   const vivas=D.entregas.filter(e=>e.fecha===dia&&vivo(e));const grupos={};
@@ -438,7 +448,9 @@ function planDia(dia){
     vj.forEach(v=>{v.av=[];
       if(cap&&v.kg>cap.kg)v.av.push('⚠ Esta entrega sola ya supera lo que lleva el vehículo ('+tn(v.kg)+' de '+tn(cap.kg)+').');
       if(cap&&cap.k==='grua'&&v.kg>4000&&v.kg<=cap.kg)v.av.push('La grúa sale con '+tn(v.kg)+' (más de las 4 TN legales).');
-      const cerr=v.ord.filter(e=>!abierto(e));if(cerr.length&&v.kg>BALANZA)v.av.push('🏘 '+cerr.length+' barrio(s) cerrado(s): si tienen balanza no dejan entrar con más de 4 TN. Van al final del viaje, cuando ya bajó la carga.');
+      if(v.kgCerr)v.av.push('🏘 Entra a barrio cerrado con '+tn(v.kgCerr)+' arriba (máx. 4 TN). Los cerrados van al final del viaje, después de descargar lo de barrios abiertos.');
+      if(v.ord.some(t=>t.parte))v.av.push('🏘 Entrega de más de 4 TN en barrio cerrado: se parte en varios viajes de hasta 4 TN.');
+      if(v.ord.some(t=>t.c&&!kilos(t.e)))v.av.push('🏘 Hay un barrio cerrado sin cantidad clara: revisá que el camión entre con menos de 4 TN.');
     });
     const av=[];
     if(/volcador/i.test(k)&&dow!==2&&dow!==4)av.push('⚠ El volcador sale solo martes y jueves.');
@@ -446,11 +458,11 @@ function planDia(dia){
     // juntar: entregas de otros días, misma zona, barrio abierto
     const jun=[];
     if(!(/volcador/i.test(k)&&dow!==2&&dow!==4))D.entregas.forEach(o=>{if(o.fecha===dia||!vivo(o)||!o.fecha||o.fecha<hoyIso())return;if(!abierto(o))return;
-      const cerca=v=>v.ord.some(e=>zonaKey(e)===zonaKey(o)||dist(geo(e),geo(o))<6);const vs=vj.map((v,i)=>({v,i})).filter(x=>cerca(x.v));if(!vs.length)return;
+      const cerca=v=>v.ord.some(t=>zonaKey(t.e)===zonaKey(o)||dist(geo(t.e),geo(o))<6);const vs=vj.map((v,i)=>({v,i})).filter(x=>cerca(x.v));if(!vs.length)return;
       const x=kilos(o),w=x?x.kg:0;const fit=vs.find(z=>!cap||z.v.kg+w<=cap.kg);
       jun.push({e:o,kg:x?x.kg:null,viaje:fit?fit.i+1:0});});
     jun.sort((a,b)=>(b.viaje>0)-(a.viaje>0)||a.e.fecha.localeCompare(b.e.fecha));
-    return {k,g,ord:vj.flatMap(v=>v.ord),vj,kg,est,cap,av,jun:jun.slice(0,6)};
+    return {k,g,ord:[...new Set(vj.flatMap(v=>v.ord.map(t=>t.e)))],vj,kg,est,cap,av,jun:jun.slice(0,6)};
   });
 }
 function sueltas(dia){
@@ -475,7 +487,7 @@ function pintarRuta(){
       if(vi>0)h+='<div class="vuelta">↩ Vuelve a Benavídez a cargar</div>';
       h+='<div class="viaje"><b>Viaje '+(vi+1)+'</b><div class="carga"><div class="bar"><i style="width:'+pct+'%;background:'+(r.cap&&v.kg>r.cap.kg?'var(--bad)':pct>80?'var(--warn)':'var(--ok)')+'"></i></div><b>'+tn(v.kg)+(r.cap?' de '+tn(r.cap.kg):'')+'</b></div>';
       v.av.forEach(a=>h+='<div class="aviso">'+esc(a)+'</div>');
-      h+='<ol class="rlist" start="'+(n+1)+'">'+v.ord.map(e=>{const x=kilos(e);return '<li><b>'+esc(lugar(e)||'sin dirección')+'</b><br><span class="meta">'+esc(e.material||'')+(e.cantidad?' · '+esc(e.cantidad):'')+(x&&x.est?' · ≈ '+tn(x.kg):'')+(abierto(e)?'':' · 🏘 barrio cerrado')+(geo(e)?'':' · ❓ zona sin ubicar')+'</span></li>';}).join('')+'</ol></div>';
+      h+='<ol class="rlist" start="'+(n+1)+'">'+v.ord.map(t=>{const e=t.e,x=kilos(e);return '<li><b>'+esc(lugar(e)||'sin dirección')+'</b><br><span class="meta">'+esc(e.material||'')+(e.cantidad?' · '+esc(e.cantidad):'')+(t.parte?' · parte '+t.parte+' de '+t.de+' (≈ '+tn(t.w)+')':(x&&x.est?' · ≈ '+tn(x.kg):''))+(abierto(e)?'':' · 🏘 barrio cerrado')+(geo(e)?'':' · ❓ zona sin ubicar')+'</span></li>';}).join('')+'</ol></div>';
       n+=v.ord.length;
     });
     h+='<button class="btn sm pri solo-edit" data-rord="'+ri+'">✔ Usar este orden</button>';
