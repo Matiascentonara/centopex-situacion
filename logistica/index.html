@@ -105,6 +105,7 @@ body.ro .tabs{grid-template-columns:1fr 1fr}
 .carga{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.carga .bar{flex:1;height:14px;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden}.carga .bar i{display:block;height:100%}
 .aviso{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:6px 10px;margin:4px 0;font-size:.98rem}
 .rlist{margin:6px 0 10px;padding-left:28px}.rlist li{margin:6px 0;font-size:1.05rem}
+.viaje{border-left:4px solid var(--blue);padding-left:10px;margin:6px 0}.vuelta{margin:6px 0;color:var(--muted);font-weight:600}
 .junta{background:var(--bluebg);border-radius:10px;padding:10px;margin-top:10px}.jrow{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px dashed var(--line);padding:6px 0;margin-top:6px}
 </style>
 </head>
@@ -375,7 +376,8 @@ $('sel-x').onclick=()=>{SEL.clear();pintar();};
 function mandarRuta(g){
   const lista=g.filter(e=>!/cancelado|entregado/i.test(e.estado||'')).sort((a,b)=>(Number(a.orden)||99)-(Number(b.orden)||99));
   let t='*Hoja de ruta — '+diaTxt(DIA)+'*\n'+(g[0].vehiculo?'Vehículo: '+g[0].vehiculo+'\n':'')+(g[0].chofer?'Chofer: '+g[0].chofer+'\n':'')+'\n';
-  lista.forEach((e,i)=>{t+=(e.orden||i+1)+') '+lugar(e)+'\n   '+(e.material||'')+(e.cantidad?' — '+e.cantidad:'')+'\n'+(e.cliente?'   Cliente: '+e.cliente+(e.telefono?' · '+e.telefono:'')+'\n':'')+(e.obs?'   Nota: '+e.obs+'\n':'')+'\n';});
+  const vj=viajes(lista,capDe(g[0].vehiculo)),vid={};if(vj.length>1){vj.forEach((v,i)=>v.ord.forEach(e=>vid[e.id]=i+1));lista.splice(0,lista.length,...vj.flatMap(v=>v.ord));}let va=0;
+  lista.forEach((e,i)=>{if(vid[e.id]&&vid[e.id]!==va){t+=(va?'↩ *Vuelve a cargar*\n\n':'')+'*Viaje '+vid[e.id]+'*\n';va=vid[e.id];}t+=(vj.length>1?i+1:(e.orden||i+1))+') '+lugar(e)+'\n   '+(e.material||'')+(e.cantidad?' — '+e.cantidad:'')+'\n'+(e.cliente?'   Cliente: '+e.cliente+(e.telefono?' · '+e.telefono:'')+'\n':'')+(e.obs?'   Nota: '+e.obs+'\n':'')+'\n';});
   window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
 }
 
@@ -411,28 +413,44 @@ function ordenar(g){
   }
   return out;
 }
+function viajes(g,cap){
+  // arma viajes: barrios cercanos hasta llenar el camión, vuelve a cargar y sale de nuevo
+  const capKg=cap?cap.kg:Infinity,pend=g.slice(),out=[];
+  while(pend.length){
+    let pos=BASE,carga=0;const trip=[];
+    while(true){
+      let best=-1,bd=1e9;
+      pend.forEach((e,i)=>{const w=(kilos(e)||{}).kg||0;if(trip.length&&carga+w>capKg)return;const gp=geo(e);const d=gp?dist(pos,gp):20;if(d<bd){bd=d;best=i;}});
+      if(best<0)break;const e=pend.splice(best,1)[0];trip.push(e);carga+=(kilos(e)||{}).kg||0;pos=geo(e)||pos;
+    }
+    out.push({ord:ordenar(trip),kg:carga});
+  }
+  return out;
+}
 function planDia(dia){
   const vivas=D.entregas.filter(e=>e.fecha===dia&&vivo(e));const grupos={};
   vivas.forEach(e=>{const k=(e.vehiculo||'Sin vehículo')+(e.chofer?' · '+e.chofer:'');(grupos[k]=grupos[k]||[]).push(e);});
   const dow=new Date(dia+'T12:00').getDay();
   return Object.keys(grupos).sort().map(k=>{
-    const g=grupos[k],ord=ordenar(g),cap=capDe(g[0].vehiculo);let kg=0,sin=0,est=false;
+    const g=grupos[k],cap=capDe(g[0].vehiculo);let kg=0,sin=0,est=false;
     g.forEach(e=>{const x=kilos(e);if(x){kg+=x.kg;est=est||x.est;}else sin++;});
+    const vj=viajes(g,cap);
+    vj.forEach(v=>{v.av=[];
+      if(cap&&v.kg>cap.kg)v.av.push('⚠ Esta entrega sola ya supera lo que lleva el vehículo ('+tn(v.kg)+' de '+tn(cap.kg)+').');
+      if(cap&&cap.k==='grua'&&v.kg>4000&&v.kg<=cap.kg)v.av.push('La grúa sale con '+tn(v.kg)+' (más de las 4 TN legales).');
+      const cerr=v.ord.filter(e=>!abierto(e));if(cerr.length&&v.kg>BALANZA)v.av.push('🏘 '+cerr.length+' barrio(s) cerrado(s): si tienen balanza no dejan entrar con más de 4 TN. Van al final del viaje, cuando ya bajó la carga.');
+    });
     const av=[];
-    if(cap&&kg>cap.kg)av.push('⚠ Se pasa de la capacidad ('+tn(kg)+' de '+tn(cap.kg)+'). Pasá alguna entrega a otro viaje.');
-    if(cap&&cap.k==='grua'&&kg>4000&&kg<=cap.kg)av.push('La grúa va con '+tn(kg)+' (más de las 4 TN legales).');
     if(/volcador/i.test(k)&&dow!==2&&dow!==4)av.push('⚠ El volcador sale solo martes y jueves.');
-    const cerr=g.filter(e=>!abierto(e));if(cerr.length&&kg>BALANZA)av.push('🏘 Hay '+cerr.length+' barrio(s) cerrado(s): si tienen balanza no dejan entrar con más de 4 TN. El orden sugerido los deja para cuando ya bajó la carga.');
     if(sin)av.push(sin+' entrega(s) sin cantidad clara: el peso es aproximado.');
-    // juntar: entregas de otros días, misma zona, barrio abierto, que entran en el camión
-    const zonas=new Set(g.map(zonaKey)),geos=g.map(geo).filter(Boolean);const libre=cap?cap.kg-kg:Infinity;const jun=[];
-    D.entregas.forEach(o=>{if(o.fecha===dia||!vivo(o)||!o.fecha||o.fecha<hoyIso())return;if(!abierto(o))return;
-      const cerca=zonas.has(zonaKey(o))||geos.some(p=>dist(p,geo(o))<6);if(!cerca)return;
-      const x=kilos(o);if(x&&x.kg>libre)return;
-      if(/volcador/i.test(k)&&dow!==2&&dow!==4)return;
-      jun.push({e:o,kg:x?x.kg:null});});
-    jun.sort((a,b)=>a.e.fecha.localeCompare(b.e.fecha));
-    return {k,g,ord,kg,est,cap,av,jun:jun.slice(0,6)};
+    // juntar: entregas de otros días, misma zona, barrio abierto
+    const jun=[];
+    if(!(/volcador/i.test(k)&&dow!==2&&dow!==4))D.entregas.forEach(o=>{if(o.fecha===dia||!vivo(o)||!o.fecha||o.fecha<hoyIso())return;if(!abierto(o))return;
+      const cerca=v=>v.ord.some(e=>zonaKey(e)===zonaKey(o)||dist(geo(e),geo(o))<6);const vs=vj.map((v,i)=>({v,i})).filter(x=>cerca(x.v));if(!vs.length)return;
+      const x=kilos(o),w=x?x.kg:0;const fit=vs.find(z=>!cap||z.v.kg+w<=cap.kg);
+      jun.push({e:o,kg:x?x.kg:null,viaje:fit?fit.i+1:0});});
+    jun.sort((a,b)=>(b.viaje>0)-(a.viaje>0)||a.e.fecha.localeCompare(b.e.fecha));
+    return {k,g,ord:vj.flatMap(v=>v.ord),vj,kg,est,cap,av,jun:jun.slice(0,6)};
   });
 }
 function sueltas(dia){
@@ -447,14 +465,21 @@ function pintarRuta(){
   const box=$('d-ruta');if(box.hidden)return;
   const p=planDia(DIA),s=sueltas(DIA);
   if(!p.length){box.innerHTML='<div class="empty">No hay entregas pendientes este día.</div>';return;}
-  let h='<div class="ruta"><h2>🧭 Ruta sugerida · '+esc(diaTxt(DIA))+'</h2><p class="meta">Ordenada por cercanía saliendo de Benavídez. Los pesos con ≈ son estimados según el material.</p>';
+  let h='<div class="ruta"><h2>🧭 Ruta sugerida · '+esc(diaTxt(DIA))+'</h2><p class="meta">Arma viajes con barrios cercanos saliendo de Benavídez: cuando el camión se llena, vuelve a cargar y sale de nuevo. Los pesos con ≈ son estimados según el material.</p>';
   p.forEach((r,ri)=>{
-    const pct=r.cap?Math.min(100,Math.round(r.kg/r.cap.kg*100)):0;
-    h+='<div class="rgrp"><h3>🚚 '+esc(r.k)+'</h3><div class="carga"><div class="bar"><i style="width:'+pct+'%;background:'+(r.cap&&r.kg>r.cap.kg?'var(--bad)':pct>80?'var(--warn)':'var(--ok)')+'"></i></div><b>'+(r.est?'≈ ':'')+tn(r.kg)+(r.cap?' de '+tn(r.cap.kg):'')+'</b></div>';
+    h+='<div class="rgrp"><h3>🚚 '+esc(r.k)+' · '+(r.vj.length>1?r.vj.length+' viajes':'1 viaje')+' · '+(r.est?'≈ ':'')+tn(r.kg)+'</h3>';
     r.av.forEach(a=>h+='<div class="aviso">'+esc(a)+'</div>');
-    h+='<ol class="rlist">'+r.ord.map(e=>{const x=kilos(e);return '<li><b>'+esc(lugar(e)||'sin dirección')+'</b><br><span class="meta">'+esc(e.material||'')+(e.cantidad?' · '+esc(e.cantidad):'')+(x&&x.est?' · ≈ '+tn(x.kg):'')+(abierto(e)?'':' · 🏘 barrio cerrado')+(geo(e)?'':' · ❓ zona sin ubicar')+'</span></li>';}).join('')+'</ol>';
+    let n=0;
+    r.vj.forEach((v,vi)=>{
+      const pct=r.cap?Math.min(100,Math.round(v.kg/r.cap.kg*100)):0;
+      if(vi>0)h+='<div class="vuelta">↩ Vuelve a Benavídez a cargar</div>';
+      h+='<div class="viaje"><b>Viaje '+(vi+1)+'</b><div class="carga"><div class="bar"><i style="width:'+pct+'%;background:'+(r.cap&&v.kg>r.cap.kg?'var(--bad)':pct>80?'var(--warn)':'var(--ok)')+'"></i></div><b>'+tn(v.kg)+(r.cap?' de '+tn(r.cap.kg):'')+'</b></div>';
+      v.av.forEach(a=>h+='<div class="aviso">'+esc(a)+'</div>');
+      h+='<ol class="rlist" start="'+(n+1)+'">'+v.ord.map(e=>{const x=kilos(e);return '<li><b>'+esc(lugar(e)||'sin dirección')+'</b><br><span class="meta">'+esc(e.material||'')+(e.cantidad?' · '+esc(e.cantidad):'')+(x&&x.est?' · ≈ '+tn(x.kg):'')+(abierto(e)?'':' · 🏘 barrio cerrado')+(geo(e)?'':' · ❓ zona sin ubicar')+'</span></li>';}).join('')+'</ol></div>';
+      n+=v.ord.length;
+    });
     h+='<button class="btn sm pri solo-edit" data-rord="'+ri+'">✔ Usar este orden</button>';
-    if(r.jun.length){h+='<div class="junta"><b>💡 Se pueden sumar a este viaje</b> (barrio abierto, misma zona, entran en el camión):'+r.jun.map(j=>'<div class="jrow"><span>'+esc(lugar(j.e))+' — '+esc(j.e.material||'')+(j.e.cantidad?' ('+esc(j.e.cantidad)+')':'')+' · agendada '+esc(corto(j.e.fecha))+(j.kg==null?' · peso sin dato':'')+'</span><button class="btn sm solo-edit" data-traer="'+esc(j.e.id)+'">Traer a este día</button></div>').join('')+'<p class="meta">Antes de traerla, confirmá con el cliente que puede recibir este día.</p></div>';}
+    if(r.jun.length){h+='<div class="junta"><b>💡 Se pueden sumar</b> (barrio abierto, misma zona):'+r.jun.map(j=>'<div class="jrow"><span>'+esc(lugar(j.e))+' — '+esc(j.e.material||'')+(j.e.cantidad?' ('+esc(j.e.cantidad)+')':'')+' · agendada '+esc(corto(j.e.fecha))+' · '+(j.viaje?'entra en el viaje '+j.viaje:'iría en un viaje más')+(j.kg==null?' · peso sin dato':'')+'</span><button class="btn sm solo-edit" data-traer="'+esc(j.e.id)+'">Traer a este día</button></div>').join('')+'<p class="meta">Antes de traerla, confirmá con el cliente que puede recibir este día.</p></div>';}
     h+='</div>';
   });
   if(s.length)h+='<div class="junta"><b>💡 Viajan solas en su zona</b>:'+s.map(x=>'<div class="jrow"><span>'+esc(lugar(x.e))+' — el '+esc(corto(x.f))+' hay '+x.n+' entrega(s) en esa zona</span><button class="btn sm solo-edit" data-pasar="'+esc(x.e.id)+'" data-f="'+x.f+'">Pasar al '+esc(corto(x.f))+'</button></div>').join('')+'</div>';
