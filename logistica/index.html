@@ -87,6 +87,12 @@ details.reglas dd{margin:2px 0 0}
 .muted{color:var(--muted)}
 body.ro .acts,body.ro .tabs button[data-t=nueva],body.ro .tabs button[data-t=neteg],body.ro .solo-edit{display:none!important}
 body.ro .tabs{grid-template-columns:1fr 1fr}
+.sel{width:30px;height:30px;accent-color:var(--acc);margin-top:8px}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--ink);color:#fff;padding:10px 16px;display:none;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
+.selbar.on{display:flex}
+.selbar b{font-size:1.05rem}
+.links{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.links a{font-weight:700;color:var(--blue)}
 @media print{header.top,.tabs,.daybar,.acts,.noprint,details.reglas{display:none!important} .card{break-inside:avoid;border:1px solid #999} body{background:#fff}}
 </style>
 </head>
@@ -152,7 +158,7 @@ body.ro .tabs{grid-template-columns:1fr 1fr}
     <section id="t-nueva" hidden>
       <h2 id="n-tit">Nueva entrega</h2>
       <form class="f" id="f-ent">
-        <input type="hidden" name="eid">
+        <input type="hidden" name="eid"><input type="hidden" name="docid">
         <label>Día de entrega<input type="date" name="fecha" required></label>
         <label>Vehículo<select name="vehiculo"></select></label>
         <label>Barrio<input name="barrio" placeholder="Ej: Los Faroles"></label>
@@ -182,8 +188,8 @@ body.ro .tabs{grid-template-columns:1fr 1fr}
     </section>
 
     <section id="t-neteg" hidden>
-      <h2>Ventas con flete para agendar</h2>
-      <p class="muted">Ventas de los últimos 20 días con envío o flete que todavía no están en la planilla. Tocá <b>Agendar</b> y completá el día.</p>
+      <h2>Ventas por entregar (sin remitir)</h2>
+      <p class="muted">Ventas de los últimos 20 días que tienen mercadería <b>sin remitir</b> en Netegia y todavía no están en la planilla. Primero las que tienen flete. Tocá <b>Agendar</b>: se completan solos el cliente, el material, la dirección, el barrio y el lote. Los links abren Netegia (tiene que estar abierta la empresa que corresponde).</p>
       <div id="s-list"><div class="empty">Cargando…</div></div>
     </section>
 
@@ -197,11 +203,13 @@ body.ro .tabs{grid-template-columns:1fr 1fr}
   <p id="re-txt"></p>
   <form class="f" id="f-re" style="grid-template-columns:1fr">
     <label>Nuevo día<input type="date" name="fecha" required></label>
-    <label>Motivo (opcional)<input name="motivo" placeholder="Ej: cliente no estaba, lluvia"></label>
+    <label>Motivo<select name="motivoSel"><option value="">(sin motivo)</option><option>Lluvia</option><option>Cliente no estaba / no puede recibir</option><option>Barrio cerrado / sin autorización</option><option>Falta material</option><option>Camión completo / sin lugar</option><option>Pedido del cliente</option><option>Otro</option></select></label>
+    <label>Detalle (opcional)<input name="motivo" placeholder="Ej: llueve desde la mañana"></label>
     <div style="display:flex;gap:10px"><button class="btn pri" style="flex:1" type="submit">Guardar</button><button class="btn" type="button" onclick="this.closest('dialog').close()">Volver</button></div>
   </form>
 </div></dialog>
 
+<div class="selbar noprint" id="selbar"><b id="sel-n"></b><button class="btn ok" id="sel-ent">✔ Marcar entregadas</button><button class="btn" id="sel-dia" style="background:#fff">📅 Pasar a otro día</button><button class="btn" id="sel-x" style="background:transparent;color:#fff;border-color:#fff">Quitar selección</button></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -275,14 +283,20 @@ function pintarLista(lista,atrasadas){
   Object.keys(grupos).sort().forEach(k=>{
     const g=grupos[k].sort((a,b)=>(Number(a.orden)||99)-(Number(b.orden)||99));
     const vivas=g.filter(e=>!/cancelado/i.test(e.estado||''));
-    html+='<div class="grp"><h2>🚚 '+esc(k)+' · '+vivas.length+' entrega(s)</h2>'+(atrasadas?'':'<button class="btn wa sm noprint solo-edit" data-ruta="'+esc(k)+'">📲 Hoja de ruta por WhatsApp</button>')+'</div>';
+    html+='<div class="grp"><h2>🚚 '+esc(k)+' · '+vivas.length+' entrega(s)</h2>'+'<button class="btn sm noprint solo-edit" data-todos="'+esc(k)+'">☑ Seleccionar todas</button>'+(atrasadas?'':'<button class="btn wa sm noprint solo-edit" data-ruta="'+esc(k)+'">📲 Hoja de ruta por WhatsApp</button>')+'</div>';
     g.forEach(e=>html+=tarjeta(e));
   });
   if(atrasadas)html='<div class="grp"><h2>Entregas atrasadas</h2><button class="btn sm" onclick="pintar()">Volver al día</button></div>'+html;
   box.innerHTML=html;
   box.querySelectorAll('[data-ruta]').forEach(b=>b.onclick=()=>mandarRuta(grupos[b.dataset.ruta]));
   box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>accion(b.dataset.a,b.dataset.id));
+  box.querySelectorAll('[data-sel]').forEach(c=>c.onchange=()=>{c.checked?SEL.add(c.dataset.sel):SEL.delete(c.dataset.sel);barSel();});
+  box.querySelectorAll('[data-todos]').forEach(b=>b.onclick=()=>{(grupos[b.dataset.todos]||[]).filter(e=>!/entregado|cancelado/i.test(e.estado||'')).forEach(e=>SEL.add(e.id));pintar();});
+  barSel();
 }
+let SEL=new Set();
+function docLink(id){return 'https://vip.netegia.com.ar/gestion/app/visualizacion-de-documento?id='+encodeURIComponent(id)+'&clase=ComprobanteNacional';}
+function barSel(){const ids=[...SEL].filter(id=>buscar(id));SEL=new Set(ids);$('sel-n').textContent=ids.length+' seleccionada(s)';$('selbar').classList.toggle('on',ids.length>0&&!document.body.classList.contains('ro'));}
 function esSi(v){return /^s/i.test(String(v||'').trim());}
 function privado(e){return e.privado?esSi(e.privado):!!String(e.barrio||'').trim();}
 function chequeos(e){if(/entregado|cancelado/i.test(e.estado||''))return '';return '<span class="ck '+(esSi(e.llamado)?'si">☎ Cliente OK':'no">☎ Falta confirmar cliente')+'</span>'+(privado(e)?'<span class="ck '+(esSi(e.barriook)?'si">🏘 Barrio OK':'no">🏘 Falta avisar al barrio')+'</span>':'');}
@@ -304,11 +318,11 @@ function pintarCal(){const h=hoyIso();if(!CAL0)CAL0=lunes(h);let html=['lun','ma
 function lugar(e){return [e.barrio,e.lote?'lote '+e.lote:'',e.direccion,e.zona].filter(x=>String(x||'').trim()).join(' · ');}
 function tarjeta(e){
   const est=e.estado||'Pendiente';
-  return '<div class="card '+esc(est)+'"><div class="row1"><div class="ord">'+esc(e.orden||'·')+'</div><div style="flex:1">'+
+  return '<div class="card '+esc(est)+'"><div class="row1"><div style="display:flex;flex-direction:column;align-items:center"><div class="ord">'+esc(e.orden||'·')+'</div><input type="checkbox" class="sel solo-edit noprint" data-sel="'+e.id+'"'+(SEL.has(e.id)?' checked':'')+' aria-label="Seleccionar"></div><div style="flex:1">'+
     '<div class="where">'+esc(lugar(e)||'(falta dirección)')+'</div>'+
     '<div class="what">'+esc(e.material||'')+(e.cantidad?' — <b>'+esc(e.cantidad)+'</b>':'')+'</div>'+
     '<div class="meta"><span class="chip '+esc(est)+'">'+esc(est)+'</span> '+(e.cliente?'👤 '+esc(e.cliente)+' ':'')+(e.telefono?'📞 '+esc(e.telefono)+' ':'')+(e.vendedor?'· Vendedor: '+esc(e.vendedor)+' ':'')+(e.chofer?'· Chofer: '+esc(e.chofer):'')+'</div><div class="meta">'+chequeos(e)+'</div>'+
-    (e.obs?'<div class="note">📝 '+esc(e.obs)+'</div>':'')+(e.revisar?'<div class="note" style="background:var(--badbg);border-color:#e7b3b3">⚠ Revisar: '+esc(e.revisar)+'</div>':'')+(e.reprog?'<div class="meta">Venía del '+esc(corto(e.reprog)||e.reprog)+'</div>':'')+
+    (e.obs?'<div class="note">📝 '+esc(e.obs)+'</div>':'')+(e.revisar?'<div class="note" style="background:var(--badbg);border-color:#e7b3b3">⚠ Revisar: '+esc(e.revisar)+'</div>':'')+(e.reprog?'<div class="meta">Venía del '+esc(corto(e.reprog)||e.reprog)+'</div>':'')+(e.docid?'<div class="links noprint"><a target="_blank" rel="noopener" href="'+docLink(e.docid)+'">📄 Ver factura '+esc(e.comprobante||'')+' en Netegia</a></div>':'')+
     '</div></div><div class="acts noprint">'+
     (/entregado/i.test(est)?'<button class="btn sm" data-a="deshacer" data-id="'+e.id+'">↩ No se entregó</button>':'<button class="btn ok" data-a="entregado" data-id="'+e.id+'">✔ Entregado</button>')+
     (esSi(e.llamado)?'':'<button class="btn" data-a="cliok" data-id="'+e.id+'">☎ Cliente confirmó</button>')+
@@ -327,13 +341,17 @@ async function accion(a,id){
   const e=buscar(id);if(!e)return;
   if(a==='entregado'){await guardar([{id,estado:'Entregado'}],'Marcada como entregada ✔');}
   else if(a==='deshacer'){await guardar([{id,estado:'Pendiente'}],'Vuelve a pendiente');}
-  else if(a==='dia'){const d=$('dlg-re');$('re-txt').textContent=lugar(e)+' — '+(e.material||'')+' (hoy figura el '+diaTxt(e.fecha)+')';const f=$('f-re');f.fecha.value=sumar(e.fecha||hoyIso(),1);f.motivo.value='';f._id=id;d.showModal();}
+  else if(a==='dia'){abrirRe([id]);}
   else if(a==='wa'){const t='Hola'+(e.cliente?' '+e.cliente.split(' ')[0]:'')+', te escribimos de Centonara. Te confirmamos la entrega de '+(e.material||'tu pedido')+(e.cantidad?' ('+e.cantidad+')':'')+' para el '+diaTxt(e.fecha)+(lugar(e)?' en '+lugar(e):'')+'. Por favor avisanos si hay alguien para recibir. ¡Gracias!';window.open('https://wa.me/'+telWa(e.telefono)+'?text='+encodeURIComponent(t),'_blank');if(!/s/i.test(e.llamado||''))guardar([{id,llamado:'Sí'}],'Anotado como avisado');}
   else if(a==='editar'){editar(e);}
   else if(a==='cliok'){await guardar([{id,llamado:'Sí'}],'Cliente confirmado ✔');}
   else if(a==='barriook'){await guardar([{id,barriook:'Sí',privado:e.privado||'Sí'}],'Barrio avisado ✔');}
 }
-$('f-re').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,e=buscar(f._id);const obs=f.motivo.value.trim()?((e.obs?e.obs+' · ':'')+'Reprogramado: '+f.motivo.value.trim()):undefined;const it={id:f._id,fecha:f.fecha.value,reprogramar:true,estado:'Reprogramado'};if(obs)it.obs=obs;$('dlg-re').close();if(await guardar([it],'Pasada al '+corto(f.fecha.value))){}};
+function abrirRe(ids){const f=$('f-re');const l=ids.map(buscar).filter(Boolean);if(!l.length)return;$('re-txt').textContent=l.length===1?lugar(l[0])+' — '+(l[0].material||'')+' (hoy figura el '+diaTxt(l[0].fecha)+')':'Vas a pasar '+l.length+' entregas a otro día.';f.fecha.value=sumar(l[0].fecha||hoyIso(),1);f.motivo.value='';f.motivoSel.value='';f._ids=ids;$('dlg-re').showModal();}
+$('f-re').onsubmit=async ev=>{ev.preventDefault();const f=ev.target;const mot=[f.motivoSel.value,f.motivo.value.trim()].filter(Boolean).join(': ');const items=(f._ids||[]).map(id=>{const e=buscar(id)||{};const it={id,fecha:f.fecha.value,reprogramar:true,estado:'Reprogramado'};if(mot)it.obs=(e.obs?e.obs+' · ':'')+'Reprogramado ('+corto(e.fecha)+'): '+mot;return it;});$('dlg-re').close();if(await guardar(items,(items.length>1?items.length+' entregas pasadas':'Pasada')+' al '+corto(f.fecha.value))){SEL.clear();barSel();}};
+$('sel-dia').onclick=()=>abrirRe([...SEL]);
+$('sel-ent').onclick=async()=>{const ids=[...SEL];if(!ids.length)return;if(await guardar(ids.map(id=>({id,estado:'Entregado'})),ids.length+' marcada(s) como entregadas ✔')){SEL.clear();barSel();}};
+$('sel-x').onclick=()=>{SEL.clear();pintar();};
 
 function mandarRuta(g){
   const lista=g.filter(e=>!/cancelado|entregado/i.test(e.estado||'')).sort((a,b)=>(Number(a.orden)||99)-(Number(b.orden)||99));
@@ -346,31 +364,37 @@ function mandarRuta(g){
 function opciones(sel,arr,vacio){sel.innerHTML=(vacio?'<option value=""></option>':'')+arr.map(x=>'<option>'+esc(x)+'</option>').join('');}
 function llenarListas(){const f=$('f-ent'),L=D.listas||{};opciones(f.vehiculo,L.vehiculos||['Grúa','Volcador'],true);opciones(f.vendedor,L.vendedores||[],true);opciones(f.chofer,L.choferes||[],true);opciones(f.estado,L.estados||['Pendiente'],false);}
 function asegurar(sel,v){if(v&&![...sel.options].some(o=>o.value===v)){const o=new Option(v,v);sel.add(o);}sel.value=v||'';}
-function limpiarForm(){const f=$('f-ent');f.reset();f.eid.value='';f.fecha.value=DIA;f.estado.value='Pendiente';$('n-tit').textContent='Nueva entrega';$('f-err').textContent='';}
+function limpiarForm(){const f=$('f-ent');f.reset();f.eid.value='';f.docid.value='';f.fecha.value=DIA;f.estado.value='Pendiente';$('n-tit').textContent='Nueva entrega';$('f-err').textContent='';}
 function nuevaPara(){limpiarForm();$('f-ent')._pref=true;tab('nueva');}
-function editar(e){const f=$('f-ent');limpiarForm();$('n-tit').textContent='Editar entrega';f.eid.value=e.id;['fecha','barrio','lote','zona','direccion','material','cantidad','orden','cliente','telefono','comprobante','obs'].forEach(k=>{if(f[k])f[k].value=e[k]||'';});['vehiculo','vendedor','chofer','estado','llamado','empresa','privado','barriook'].forEach(k=>asegurar(f[k],e[k]||(k==='llamado'||k==='barriook'?'No':'')));f._pref=true;tab('nueva');}
-function prellenar(s){const f=$('f-ent');limpiarForm();f.fecha.value=s.fechaSug&&s.fechaSug>=hoyIso()?s.fechaSug:hoyIso(1);f.material.value=s.material||'';f.cliente.value=s.cliente||'';f.telefono.value=s.telefono||'';f.direccion.value=s.direccion||'';f.comprobante.value=s.comprobante||'';asegurar(f.empresa,s.empresa);asegurar(f.vehiculo,s.vehiculo||'');const v=(D.listas.vendedores||[]).find(x=>x.split(' ')[0]===String(s.vendedor||'').split(' ')[0]);asegurar(f.vendedor,v||s.vendedor||'');f.obs.value=(s.cobrado>=0.999?'':'⚠ SIN COBRAR. ')+(s.obs||'').replace(/\s+/g,' ').trim();$('n-tit').textContent='Agendar venta '+(s.comprobante||'');f._pref=true;tab('nueva');}
+function editar(e){const f=$('f-ent');limpiarForm();$('n-tit').textContent='Editar entrega';f.eid.value=e.id;f.docid.value=e.docid||'';['fecha','barrio','lote','zona','direccion','material','cantidad','orden','cliente','telefono','comprobante','obs'].forEach(k=>{if(f[k])f[k].value=e[k]||'';});['vehiculo','vendedor','chofer','estado','llamado','empresa','privado','barriook'].forEach(k=>asegurar(f[k],e[k]||(k==='llamado'||k==='barriook'?'No':'')));f._pref=true;tab('nueva');}
+function prellenar(s){const f=$('f-ent');limpiarForm();f.fecha.value=s.fechaSug&&s.fechaSug>=hoyIso()?s.fechaSug:hoyIso(1);f.material.value=s.material||'';f.cliente.value=s.cliente||'';f.telefono.value=s.telefono||'';f.direccion.value=s.direccion||'';f.comprobante.value=s.comprobante||'';f.docid.value=s.id||'';f.barrio.value=s.barrio||'';f.lote.value=s.lote||'';if(s.barrio)asegurar(f.privado,'Sí');asegurar(f.empresa,s.empresa);asegurar(f.vehiculo,s.vehiculo||'');const v=(D.listas.vendedores||[]).find(x=>x.split(' ')[0]===String(s.vendedor||'').split(' ')[0]);asegurar(f.vendedor,v||s.vendedor||'');f.obs.value=(s.cobrado>=0.999?'':'⚠ SIN COBRAR. ')+(s.obs||'').replace(/\s+/g,' ').trim();$('n-tit').textContent='Agendar venta '+(s.comprobante||'');f._pref=true;tab('nueva');}
 $('n-cancel').onclick=()=>{limpiarForm();tab('dia');};
-$('f-ent').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,it={};['fecha','vehiculo','barrio','lote','zona','direccion','material','cantidad','orden','cliente','telefono','vendedor','chofer','estado','llamado','comprobante','empresa','obs','privado','barriook'].forEach(k=>{it[k]=f[k].value.trim();});it.id=f.eid.value;if(!it.id)delete it.id;else{const prev=buscar(it.id);if(prev&&prev.fecha!==it.fecha)it.reprogramar=true;}
+$('f-ent').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,it={};['fecha','vehiculo','barrio','lote','zona','direccion','material','cantidad','orden','cliente','telefono','vendedor','chofer','estado','llamado','comprobante','empresa','obs','privado','barriook','docid'].forEach(k=>{it[k]=f[k].value.trim();});it.id=f.eid.value;if(!it.id)delete it.id;else{const prev=buscar(it.id);if(prev&&prev.fecha!==it.fecha)it.reprogramar=true;}
   $('f-err').textContent='';const ok=await guardar([it],it.id?'Cambios guardados ✔':'Entrega cargada ✔');if(ok){DIA=it.fecha;SUG=null;limpiarForm();tab('dia');pintar();}};
 
 /* ---------- ventas a agendar ---------- */
 async function cargarSug(){
   const box=$('s-list');if(SUG){pintarSug();return;}
-  box.innerHTML='<div class="empty">Buscando ventas en Netegia… (puede tardar unos segundos)</div>';
+  box.innerHTML='<div class="empty">Buscando ventas en Netegia… (puede tardar hasta un minuto)</div>';
   try{SUG=(await api('logSugeridas',{dias:20})).sugeridas||[];pintarSug();}catch(e){box.innerHTML='<div class="empty">'+esc(msgErr(e))+'</div>';}
 }
 function pintarSug(){
   const box=$('s-list');
-  if(!SUG.length){box.innerHTML='<div class="empty">No hay ventas con flete pendientes de agendar. 👍</div>';return;}
+  if(!SUG.length){box.innerHTML='<div class="empty">No hay ventas pendientes de entregar. 👍</div>';return;}
   box.innerHTML=SUG.map((s,i)=>'<div class="card"><div class="where">'+esc(s.cliente)+'</div><div class="what">'+esc(s.material||'')+'</div>'+
     '<div class="meta">'+esc(s.empresa)+' · '+esc(s.comprobante)+' del '+esc(corto(s.fecha))+' · Vendedor: '+esc(s.vendedor||'')+' · '+(s.vehiculo?'Flete: '+esc(s.vehiculo)+' · ':'')+'<span class="chip '+(s.cobrado>=0.999?'cob">COBRADA':'nocob">SIN COBRAR')+'</span></div>'+
-    (s.direccion?'<div class="meta">📍 '+esc(s.direccion)+'</div>':'')+(s.telefono?'<div class="meta">📞 '+esc(s.telefono)+'</div>':'')+(s.obs?'<div class="note">'+esc(s.obs)+'</div>':'')+
+    (s.conFlete?'':'<div class="meta"><span class="chip Pendiente">Sin flete facturado — ¿retira el cliente?</span></div>')+
+    ((s.pendiente||[]).length?'<div class="note">📦 Falta remitir: '+s.pendiente.map(p=>esc(p.art)+' <b>'+p.falta+'</b>'+(p.falta<p.total?' de '+p.total:'')).join(' · ')+'</div>':'')+
+    (s.barrio||s.lote?'<div class="meta">🏘 '+esc(s.barrio||'')+(s.lote?' · lote '+esc(s.lote):'')+'</div>':'')+(s.direccion?'<div class="meta">📍 '+esc(s.direccion)+'</div>':'')+(s.telefono?'<div class="meta">📞 '+esc(s.telefono)+'</div>':'')+(s.obs?'<div class="note">'+esc(s.obs)+'</div>':'')+
+    '<div class="links"><a target="_blank" rel="noopener" href="'+esc(s.link||docLink(s.id))+'">📄 Ver factura en Netegia</a><a target="_blank" rel="noopener" href="https://vip.netegia.com.ar/gestion/app/remito">🧾 Hacer remito en Netegia</a></div>'+
     '<div class="acts"><button class="btn pri" data-s="'+i+'">➕ Agendar</button></div></div>').join('');
   box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>prellenar(SUG[Number(b.dataset.s)]));
 }
 
 function pintarReglas(){$('reglas-dl').innerHTML=(D.reglas||[]).map(r=>'<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>').join('')||'<dd class="muted">Sin reglas cargadas.</dd>';}
+
+/* ---------- actualización automática (cada minuto) ---------- */
+setInterval(async()=>{try{if(!S||$('v-app').hidden||document.hidden||$('dlg-re').open||!$('t-nueva').hidden||SEL.size)return;const j=await api('logDatos');D=j;document.body.classList.toggle('ro',!!j.soloLectura);llenarListas();if(!$('t-dia').hidden)pintar();if(!$('t-cal').hidden)pintarCal();}catch(e){}},60000);
 
 /* ---------- inicio ---------- */
 (async()=>{const s=leerSesion();if(s&&s.u&&s.c){S=s;$('l-u').value=s.u;try{entrar(await api('logDatos'));}catch(e){$('l-err').textContent=e&&e.error==='cambiar_clave'?'':msgErr(e);if(e&&e.error==='cambiar_clave'){$('f-login').hidden=true;$('f-nueva').hidden=false;}}}})();
