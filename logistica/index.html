@@ -73,6 +73,8 @@ details.reglas summary{font-weight:800;cursor:pointer}
 details.reglas dt{font-weight:800;margin-top:8px}
 details.reglas dd{margin:2px 0 0}
 .muted{color:var(--muted)}
+body.ro .acts,body.ro .tabs button[data-t=nueva],body.ro .tabs button[data-t=neteg],body.ro .solo-edit{display:none!important}
+body.ro .tabs{grid-template-columns:1fr}
 @media print{header.top,.tabs,.daybar,.acts,.noprint,details.reglas{display:none!important} .card{break-inside:avoid;border:1px solid #999} body{background:#fff}}
 </style>
 </head>
@@ -163,7 +165,7 @@ details.reglas dd{margin:2px 0 0}
     </section>
 
     <details class="reglas" id="reglas"><summary>📋 Reglas de logística</summary><dl id="reglas-dl"></dl></details>
-    <p class="muted noprint" style="margin-top:18px">Todo se guarda en la planilla <a id="lnk-planilla" target="_blank" rel="noopener">Logística de entregas</a>.</p>
+    <p class="muted noprint solo-edit" style="margin-top:18px">Todo se guarda en la planilla <a id="lnk-planilla" target="_blank" rel="noopener">Logística de entregas</a>.</p>
   </main>
 </div>
 
@@ -214,7 +216,7 @@ $('f-login').onsubmit=async ev=>{ev.preventDefault();$('l-err').textContent='Ent
 $('f-nueva').onsubmit=async ev=>{ev.preventDefault();$('n-err').textContent='Guardando…';
   try{await api('cambiarClave',{nueva:$('n-c').value});S.c=$('n-c').value;const j=await api('logDatos');entrar(j);}catch(e){$('n-err').textContent=msgErr(e);}
 };
-function entrar(j){guardarSesion();D=j;$('v-login').hidden=true;$('v-app').hidden=false;$('top').hidden=false;$('who').textContent=j.nombre||S.u;llenarListas();pintarReglas();$('lnk-planilla').href=j.planilla||'#';pintar();}
+function entrar(j){guardarSesion();D=j;document.body.classList.toggle('ro',!!j.soloLectura);$('v-login').hidden=true;$('v-app').hidden=false;$('top').hidden=false;$('who').textContent=(j.nombre||S.u)+(j.soloLectura?' · solo lectura':'');llenarListas();pintarReglas();$('lnk-planilla').href=j.planilla||'#';pintar();}
 $('b-out').onclick=salir;
 $('b-act').onclick=async()=>{toast('Actualizando…');try{D=await api('logDatos');llenarListas();pintar();toast('Listo');}catch(e){toast(msgErr(e));}};
 
@@ -240,13 +242,13 @@ function pintar(){
 }
 function pintarLista(lista,atrasadas){
   const box=$('d-list');
-  if(!lista.length){box.innerHTML='<div class="empty">No hay entregas para este día.<br><br><button class="btn pri" onclick="nuevaPara()">➕ Cargar una entrega</button></div>';return;}
+  if(!lista.length){box.innerHTML='<div class="empty">No hay entregas para este día.<br><br><button class="btn pri solo-edit" onclick="nuevaPara()">➕ Cargar una entrega</button></div>';return;}
   const grupos={};lista.forEach(e=>{const k=(atrasadas?corto(e.fecha)+' · ':'')+(e.vehiculo||'Sin vehículo');(grupos[k]=grupos[k]||[]).push(e);});
   let html='';
   Object.keys(grupos).sort().forEach(k=>{
     const g=grupos[k].sort((a,b)=>(Number(a.orden)||99)-(Number(b.orden)||99));
     const vivas=g.filter(e=>!/cancelado/i.test(e.estado||''));
-    html+='<div class="grp"><h2>🚚 '+esc(k)+' · '+vivas.length+' entrega(s)</h2>'+(atrasadas?'':'<button class="btn wa sm noprint" data-ruta="'+esc(k)+'">📲 Hoja de ruta por WhatsApp</button>')+'</div>';
+    html+='<div class="grp"><h2>🚚 '+esc(k)+' · '+vivas.length+' entrega(s)</h2>'+(atrasadas?'':'<button class="btn wa sm noprint solo-edit" data-ruta="'+esc(k)+'">📲 Hoja de ruta por WhatsApp</button>')+'</div>';
     g.forEach(e=>html+=tarjeta(e));
   });
   if(atrasadas)html='<div class="grp"><h2>Entregas atrasadas</h2><button class="btn sm" onclick="pintar()">Volver al día</button></div>'+html;
