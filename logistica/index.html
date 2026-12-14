@@ -100,6 +100,12 @@ body.ro .tabs{grid-template-columns:1fr 1fr}
 .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .links a{font-weight:700;color:var(--blue)}
 @media print{header.top,.tabs,.daybar,.acts,.noprint,details.reglas{display:none!important} .card{break-inside:avoid;border:1px solid #999} body{background:#fff}}
+.ruta{background:var(--card);border:2px solid var(--blue);border-radius:14px;padding:12px;margin:12px 0}
+.ruta h2{margin:0 0 4px}.rgrp{border-top:1px solid var(--line);padding:10px 0}.rgrp h3{margin:0 0 6px;font-size:1.15rem}
+.carga{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.carga .bar{flex:1;height:14px;background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden}.carga .bar i{display:block;height:100%}
+.aviso{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:6px 10px;margin:4px 0;font-size:.98rem}
+.rlist{margin:6px 0 10px;padding-left:28px}.rlist li{margin:6px 0;font-size:1.05rem}
+.junta{background:var(--bluebg);border-radius:10px;padding:10px;margin-top:10px}.jrow{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px dashed var(--line);padding:6px 0;margin-top:6px}
 </style>
 </head>
 <body>
@@ -148,8 +154,10 @@ body.ro .tabs{grid-template-columns:1fr 1fr}
         <button class="btn sm" id="d-man">Mañana</button>
         <label class="btn sm" style="gap:8px">Ir a <input type="date" id="d-pick" style="font-size:1rem;border:1px solid var(--line);border-radius:8px;padding:4px"></label>
         <button class="btn sm" onclick="window.print()">🖨 Imprimir el día</button>
+        <button class="btn sm" id="d-rbtn">🧭 Armar ruta y juntar envíos</button>
       </div>
       <div id="d-alert"></div>
+      <div id="d-ruta" class="noprint" hidden></div>
       <div id="d-list"></div>
     </section>
 
@@ -209,7 +217,7 @@ body.ro .tabs{grid-template-columns:1fr 1fr}
   <p id="re-txt"></p>
   <form class="f" id="f-re" style="grid-template-columns:1fr">
     <label>Nuevo día<input type="date" name="fecha" required></label>
-    <label>Motivo<select name="motivoSel"><option value="">(sin motivo)</option><option>Lluvia</option><option>Cliente no estaba / no puede recibir</option><option>Barrio cerrado / sin autorización</option><option>Falta material</option><option>Camión completo / sin lugar</option><option>Pedido del cliente</option><option>Otro</option></select></label>
+    <label>Motivo<select name="motivoSel"><option value="">(sin motivo)</option><option>Lluvia</option><option>Cliente no estaba / no puede recibir</option><option>Barrio cerrado / sin autorización</option><option>Falta material</option><option>Camión completo / sin lugar</option><option>Pedido del cliente</option><option>Unificar envío por zona</option><option>Otro</option></select></label>
     <label>Detalle (opcional)<input name="motivo" placeholder="Ej: llueve desde la mañana"></label>
     <div style="display:flex;gap:10px"><button class="btn pri" style="flex:1" type="submit">Guardar</button><button class="btn" type="button" onclick="this.closest('dialog').close()">Volver</button></div>
   </form>
@@ -280,6 +288,7 @@ function pintar(){
   if(man.length&&(DIA===h||DIA===hoyIso(1))&&!document.body.classList.contains('ro'))$('d-alert').innerHTML+='<div class="alert" style="background:var(--warnbg);color:var(--warn);border-color:#f0cf9c">☎ Para mañana hay '+man.length+' entrega(s) sin confirmar con el cliente o el barrio. '+(DIA!==hoyIso(1)?'<button class="btn sm" id="ver-man">Ver mañana</button>':'')+'</div>';
   if($('ver-man'))$('ver-man').onclick=()=>{DIA=hoyIso(1);pintar();};
   pintarLista(D.entregas.filter(e=>e.fecha===DIA),false);
+  try{const nj=planDia(DIA).reduce((s,r)=>s+r.jun.length,0)+sueltas(DIA).length;if(nj&&!document.body.classList.contains('ro')&&$('d-ruta').hidden){$('d-alert').innerHTML+='<div class="alert" style="background:var(--bluebg);color:var(--blue);border-color:var(--blue)">💡 Hay '+nj+' envío(s) que se podrían juntar por zona. <button class="btn sm" id="ver-jun">Ver ruta</button></div>';$('ver-jun').onclick=()=>$('d-rbtn').click();}pintarRuta();}catch(e){console.error(e);}
 }
 function pintarLista(lista,atrasadas){
   const box=$('d-list');
@@ -369,6 +378,92 @@ function mandarRuta(g){
   lista.forEach((e,i)=>{t+=(e.orden||i+1)+') '+lugar(e)+'\n   '+(e.material||'')+(e.cantidad?' — '+e.cantidad:'')+'\n'+(e.cliente?'   Cliente: '+e.cliente+(e.telefono?' · '+e.telefono:'')+'\n':'')+(e.obs?'   Nota: '+e.obs+'\n':'')+'\n';});
   window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
 }
+
+
+/* ---------- ruta automática ---------- */
+const ZGEO=[['villa soldati',-34.66,-58.44],['caba',-34.60,-58.43],['capital',-34.60,-58.43],['palermo',-34.58,-58.42],['belgrano',-34.56,-58.46],['nunez',-34.54,-58.46],['vicente lopez',-34.53,-58.47],['olivos',-34.51,-58.49],['florida',-34.53,-58.49],['martinez',-34.49,-58.50],['acassuso',-34.48,-58.51],['san isidro',-34.47,-58.53],['beccar',-34.46,-58.53],['boating',-34.46,-58.52],['victoria',-34.45,-58.55],['san fernando',-34.44,-58.56],['don torcuato',-34.49,-58.62],['boulogne',-34.50,-58.57],['pacheco',-34.45,-58.65],['talar',-34.47,-58.65],['tigre',-34.42,-58.58],['nordelta',-34.40,-58.64],['yacht',-34.40,-58.63],['puentes',-34.40,-58.64],['albanueva',-34.42,-58.62],['rincon de milberg',-34.41,-58.60],['villanueva',-34.39,-58.67],['el encuentro',-34.42,-58.70],['newman',-34.41,-58.68],['benavidez',-34.41,-58.69],['santa barbara',-34.39,-58.69],['garin',-34.42,-58.76],['maschwitz',-34.38,-58.74],['puertos',-34.36,-58.73],['nautico escobar',-34.36,-58.76],['escobar',-34.35,-58.79],['loma verde',-34.33,-58.87],['matheu',-34.38,-58.84],['del viso',-34.44,-58.80],['highland',-34.43,-58.83],['pilar',-34.46,-58.91],['mayling',-34.43,-58.93],['manzanares',-34.45,-59.00],['fatima',-34.43,-58.99],['cardales',-34.31,-59.03],['capilla del senor',-34.29,-59.10],['campana',-34.16,-58.96],['zarate',-34.10,-59.03],['jose c paz',-34.52,-58.75],['san miguel',-34.54,-58.71],['moreno',-34.65,-58.79],['hurlingham',-34.59,-58.64],['ituzaingo',-34.66,-58.67],['quilmes',-34.72,-58.25],['hudson',-34.79,-58.15],['berazategui',-34.76,-58.21],['canning',-34.87,-58.51],['la plata',-34.92,-57.95]];
+const BASE=[-34.41,-58.69]; // Benavídez
+const CAP={grua:10000,volcador:15000,camion:15000,ariel:4500,utilitario:1000,flete:1000};
+const BALANZA=4000;
+function sinAc(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();}
+function geo(e){const t=sinAc(e.barrio)+' | '+sinAc(e.zona)+' | '+sinAc(e.direccion);for(const z of ZGEO)if(t.includes(z[0]))return [z[1],z[2]];return null;}
+function zonaKey(e){return sinAc(e.zona)||sinAc(e.barrio)||'sin zona';}
+function abierto(e){if(/abierto/i.test(e.barrio||''))return true;return !privado(e);}
+function kilos(e){
+  const q=sinAc(e.cantidad).replace(',','.'),mat=sinAc(e.material);const m=q.match(/([\d.]+)\s*(tn|t\b|ton|kg|m3|m³|mt3|m2|m²|mt2|bols)/);
+  if(!m){const n=parseFloat(q);if(n&&/bolson|bolsa/.test(mat))return {kg:n*1600,est:true};return null;}
+  const n=parseFloat(m[1]),u=m[2];if(!n)return null;
+  if(/^t|ton/.test(u))return {kg:n*1000,est:false};if(u==='kg')return {kg:n,est:false};
+  if(/m3|m³|mt3|bols/.test(u))return {kg:n*1600,est:true};
+  let k=100;if(/voladura|granza|binder|dolomit|canto|grava|arena|piedra partida/.test(mat))k=1600;else if(/10 ?x ?10|adoqu|cubo|mixto|8 ?x ?8|12 ?x ?12/.test(mat))k=180;else if(/laja|x ?ll|irregular|cascara|calibrad|travertino|mdq/.test(mat))k=70;else if(/legnoso|porcelan|ceram|deck/.test(mat))k=25;
+  return {kg:n*k,est:true};
+}
+function capDe(v){const s=sinAc(v);for(const k in CAP)if(s.includes(k))return {kg:CAP[k],k};return null;}
+function dist(a,b){if(!a||!b)return 999;const dy=(a[0]-b[0])*111,dx=(a[1]-b[1])*92;return Math.sqrt(dx*dx+dy*dy);}
+function tn(kg){return (Math.round(kg/100)/10).toLocaleString('es-AR')+' TN';}
+function vivo(e){return !/entregado|cancelado/i.test(e.estado||'');}
+function ordenar(g){
+  // vecino más cercano desde Benavídez; con carga > 4 TN los barrios cerrados van cuando ya bajó el peso (balanza)
+  const pend=g.slice();let pos=BASE,carga=g.reduce((s,e)=>s+((kilos(e)||{}).kg||0),0);const out=[];
+  while(pend.length){
+    let best=-1,bd=1e9;pend.forEach((e,i)=>{let d=dist(pos,geo(e));if(!abierto(e)&&carga>BALANZA)d+=80;if(d<bd){bd=d;best=i;}});
+    const e=pend.splice(best,1)[0];out.push(e);carga-=((kilos(e)||{}).kg||0);pos=geo(e)||pos;
+  }
+  return out;
+}
+function planDia(dia){
+  const vivas=D.entregas.filter(e=>e.fecha===dia&&vivo(e));const grupos={};
+  vivas.forEach(e=>{const k=(e.vehiculo||'Sin vehículo')+(e.chofer?' · '+e.chofer:'');(grupos[k]=grupos[k]||[]).push(e);});
+  const dow=new Date(dia+'T12:00').getDay();
+  return Object.keys(grupos).sort().map(k=>{
+    const g=grupos[k],ord=ordenar(g),cap=capDe(g[0].vehiculo);let kg=0,sin=0,est=false;
+    g.forEach(e=>{const x=kilos(e);if(x){kg+=x.kg;est=est||x.est;}else sin++;});
+    const av=[];
+    if(cap&&kg>cap.kg)av.push('⚠ Se pasa de la capacidad ('+tn(kg)+' de '+tn(cap.kg)+'). Pasá alguna entrega a otro viaje.');
+    if(cap&&cap.k==='grua'&&kg>4000&&kg<=cap.kg)av.push('La grúa va con '+tn(kg)+' (más de las 4 TN legales).');
+    if(/volcador/i.test(k)&&dow!==2&&dow!==4)av.push('⚠ El volcador sale solo martes y jueves.');
+    const cerr=g.filter(e=>!abierto(e));if(cerr.length&&kg>BALANZA)av.push('🏘 Hay '+cerr.length+' barrio(s) cerrado(s): si tienen balanza no dejan entrar con más de 4 TN. El orden sugerido los deja para cuando ya bajó la carga.');
+    if(sin)av.push(sin+' entrega(s) sin cantidad clara: el peso es aproximado.');
+    // juntar: entregas de otros días, misma zona, barrio abierto, que entran en el camión
+    const zonas=new Set(g.map(zonaKey)),geos=g.map(geo).filter(Boolean);const libre=cap?cap.kg-kg:Infinity;const jun=[];
+    D.entregas.forEach(o=>{if(o.fecha===dia||!vivo(o)||!o.fecha||o.fecha<hoyIso())return;if(!abierto(o))return;
+      const cerca=zonas.has(zonaKey(o))||geos.some(p=>dist(p,geo(o))<6);if(!cerca)return;
+      const x=kilos(o);if(x&&x.kg>libre)return;
+      if(/volcador/i.test(k)&&dow!==2&&dow!==4)return;
+      jun.push({e:o,kg:x?x.kg:null});});
+    jun.sort((a,b)=>a.e.fecha.localeCompare(b.e.fecha));
+    return {k,g,ord,kg,est,cap,av,jun:jun.slice(0,6)};
+  });
+}
+function sueltas(dia){
+  // entregas del día en barrio abierto que viajan solas en su zona y otro día hay más en esa zona
+  const out=[];const vivas=D.entregas.filter(e=>e.fecha===dia&&vivo(e));
+  vivas.forEach(e=>{if(!abierto(e))return;const z=zonaKey(e);if(z==='sin zona')return;if(vivas.some(o=>o!==e&&(zonaKey(o)===z||dist(geo(o),geo(e))<6)))return;
+    const otros={};D.entregas.forEach(o=>{if(o===e||!vivo(o)||!o.fecha||o.fecha===dia||o.fecha<hoyIso())return;if(zonaKey(o)===z||dist(geo(o),geo(e))<6)(otros[o.fecha]=otros[o.fecha]||[]).push(o);});
+    const f=Object.keys(otros).sort((a,b)=>otros[b].length-otros[a].length||a.localeCompare(b))[0];if(f)out.push({e,f,n:otros[f].length});});
+  return out;
+}
+function pintarRuta(){
+  const box=$('d-ruta');if(box.hidden)return;
+  const p=planDia(DIA),s=sueltas(DIA);
+  if(!p.length){box.innerHTML='<div class="empty">No hay entregas pendientes este día.</div>';return;}
+  let h='<div class="ruta"><h2>🧭 Ruta sugerida · '+esc(diaTxt(DIA))+'</h2><p class="meta">Ordenada por cercanía saliendo de Benavídez. Los pesos con ≈ son estimados según el material.</p>';
+  p.forEach((r,ri)=>{
+    const pct=r.cap?Math.min(100,Math.round(r.kg/r.cap.kg*100)):0;
+    h+='<div class="rgrp"><h3>🚚 '+esc(r.k)+'</h3><div class="carga"><div class="bar"><i style="width:'+pct+'%;background:'+(r.cap&&r.kg>r.cap.kg?'var(--bad)':pct>80?'var(--warn)':'var(--ok)')+'"></i></div><b>'+(r.est?'≈ ':'')+tn(r.kg)+(r.cap?' de '+tn(r.cap.kg):'')+'</b></div>';
+    r.av.forEach(a=>h+='<div class="aviso">'+esc(a)+'</div>');
+    h+='<ol class="rlist">'+r.ord.map(e=>{const x=kilos(e);return '<li><b>'+esc(lugar(e)||'sin dirección')+'</b><br><span class="meta">'+esc(e.material||'')+(e.cantidad?' · '+esc(e.cantidad):'')+(x&&x.est?' · ≈ '+tn(x.kg):'')+(abierto(e)?'':' · 🏘 barrio cerrado')+(geo(e)?'':' · ❓ zona sin ubicar')+'</span></li>';}).join('')+'</ol>';
+    h+='<button class="btn sm pri solo-edit" data-rord="'+ri+'">✔ Usar este orden</button>';
+    if(r.jun.length){h+='<div class="junta"><b>💡 Se pueden sumar a este viaje</b> (barrio abierto, misma zona, entran en el camión):'+r.jun.map(j=>'<div class="jrow"><span>'+esc(lugar(j.e))+' — '+esc(j.e.material||'')+(j.e.cantidad?' ('+esc(j.e.cantidad)+')':'')+' · agendada '+esc(corto(j.e.fecha))+(j.kg==null?' · peso sin dato':'')+'</span><button class="btn sm solo-edit" data-traer="'+esc(j.e.id)+'">Traer a este día</button></div>').join('')+'<p class="meta">Antes de traerla, confirmá con el cliente que puede recibir este día.</p></div>';}
+    h+='</div>';
+  });
+  if(s.length)h+='<div class="junta"><b>💡 Viajan solas en su zona</b>:'+s.map(x=>'<div class="jrow"><span>'+esc(lugar(x.e))+' — el '+esc(corto(x.f))+' hay '+x.n+' entrega(s) en esa zona</span><button class="btn sm solo-edit" data-pasar="'+esc(x.e.id)+'" data-f="'+x.f+'">Pasar al '+esc(corto(x.f))+'</button></div>').join('')+'</div>';
+  h+='</div>';box.innerHTML=h;
+  box.querySelectorAll('[data-rord]').forEach(b=>b.onclick=async()=>{const r=p[+b.dataset.rord];const items=r.ord.map((e,n)=>({id:e.id,orden:String(n+1)})).filter(it=>String(buscar(it.id).orden||'')!==it.orden);if(items.length)await guardar(items,'Orden de ruta aplicado ✔');else toast('Ya estaba en ese orden');});
+  box.querySelectorAll('[data-traer]').forEach(b=>b.onclick=()=>{abrirRe([b.dataset.traer]);const f=$('f-re');f.fecha.value=DIA;f.motivoSel.value="Unificar envío por zona";});
+  box.querySelectorAll('[data-pasar]').forEach(b=>b.onclick=()=>{abrirRe([b.dataset.pasar]);const f=$('f-re');f.fecha.value=b.dataset.f;f.motivoSel.value="Unificar envío por zona";});
+}
+$('d-rbtn').onclick=()=>{const b=$('d-ruta');b.hidden=!b.hidden;$('d-rbtn').classList.toggle('pri',!b.hidden);pintarRuta();if(!b.hidden)b.scrollIntoView({behavior:'smooth'});};
 
 /* ---------- formulario ---------- */
 function opciones(sel,arr,vacio){sel.innerHTML=(vacio?'<option value=""></option>':'')+arr.map(x=>'<option>'+esc(x)+'</option>').join('');}
