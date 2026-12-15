@@ -118,6 +118,12 @@ footer{border-top:1px solid var(--line);padding-block:20px;color:var(--mut);font
     <h2>Recepción</h2>
     <p class="lead">Un solo edificio con un piso por área. Cada piso dice si es de las dos empresas o de una sola, y prende rojo cuando espera tu OK. Tocá un piso para ver su agente y sus tareas.</p>
     <div class="kpis" id="kpis"></div>
+    <div class="card" id="parte-card" hidden>
+      <h3>Parte del día</h3>
+      <p class="note" style="margin:0 0 8px">Lo arma el agente diario a las 8:00 de lunes a viernes, con datos de Netegia.</p>
+      <div class="out" id="parte"></div>
+      <div class="row" style="margin-top:10px"><button class="b p" id="copiar-parte">Copiar para Mensajes o Instinct</button><span class="note" id="parte-msg" aria-live="polite"></span></div>
+    </div>
     <div class="tower" id="tower"></div>
     <p class="note">Rojo: espera tu OK. Amarillo: algo vence en 48 horas. Verde: nada pendiente. Gris: área diseñada, todavía sin activar.</p>
   </section>
@@ -261,7 +267,7 @@ const APPS=[
 ];
 const MARG=[['Margen bruto de Centonara','Resultados de la app de caja (ventas de Netegia menos costo)','Si baja del piso que fijes o cae 3 puntos contra el mes anterior','Diseñado'],['Margen bruto de Centopex','Ídem, separado','Ídem','Diseñado'],['Productos vendidos bajo costo','Ventas de Netegia con su costo','Cada vez que aparece uno','Diseñado'],['Margen de lista contra margen real','Lista de precios, compras e importaciones','Si la diferencia supera el piso','Falta costo real de importación'],['Descuentos fuera de lo habitual por vendedor','Ventas por vendedor (app de vendedores)','Si un vendedor supera el descuento promedio','Diseñado']];
 const LIMITES=['No hace pagos ni transferencias.','No cambia precios.','No escribe en Netegia.','No manda mensajes a clientes ni proveedores.','No contrata servicios.','No sube bases, extractos ni claves a Hostinger, repositorios externos o servicios de IA.'];
-const FASES=[['0 · Hoy','Piloto con datos ficticios, inventario y mapa de áreas','Nada','En marcha'],['1 · Datos reales en Google','Cruce dentro de una unidad compartida propia y un Apps Script propio, Netegia en solo lectura','Nada; solo totales si lo aprobás','Espera tu OK'],['2 · Avisos y tareas programadas','Parte diario de disponibilidad y excepciones, avisos al despacho','Totales y excepciones, sin CUIT ni cuentas','Espera tu OK'],['3 · Oficina en Hostinger','La oficina publicada aparte de Siembra, con sus usuarios','Tareas y estados, nunca bases','Espera tu OK']];
+const FASES=[['0 · Hoy','Oficina con login, bandeja compartida, Netegia en solo lectura y agente diario a las 8:00','Nada','En marcha'],['1 · Asistente con IA','Chat dentro de la oficina con la API de Claude o ChatGPT de la empresa','Solo totales y tareas abiertas, sin clientes ni CUIT','Armado, apagado hasta cargar crédito'],['2 · Más agentes','Pedido → remito → factura → entrega; compras e importaciones → costo real','Nada','Siguiente etapa'],['3 · Oficina en Hostinger','La oficina publicada aparte de Siembra, con sus usuarios','Tareas y estados, nunca bases','Espera tu OK']];
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -319,14 +325,16 @@ function todo(){kpis();torre();bandeja();}
 function ir(v){$$('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));$$('main > section').forEach(s=>s.hidden=s.id!==v);if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);window.scrollTo(0,0);}
 $$('nav.tabs button').forEach(b=>b.onclick=()=>ir(b.dataset.v));
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(document.getElementById(h)&&h!=='')ir(h);});
-function entrar(j){guardarSesion();TAREAS=mapT(j.bandeja);RES=j.resumen;IA=!!j.ia;$('#login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;$('#sesion').hidden=false;$('#who').textContent=j.nombre||S.u;$('#ia-off').hidden=IA;$('#f-chat').hidden=!IA;
+function pintarParte(p){const c=$('#parte-card');if(!p||!p.texto){c.hidden=true;return;}c.hidden=false;$('#parte').textContent=p.texto;}
+$('#copiar-parte').onclick=async()=>{try{await navigator.clipboard.writeText($('#parte').textContent);$('#parte-msg').textContent='Copiado. Pegalo en Mensajes o en Instinct.';}catch(e){$('#parte-msg').textContent='No se pudo copiar: seleccioná el texto y copialo a mano.';}};
+function entrar(j){guardarSesion();pintarParte(j.parte);TAREAS=mapT(j.bandeja);RES=j.resumen;IA=!!j.ia;$('#login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;$('#sesion').hidden=false;$('#who').textContent=j.nombre||S.u;$('#ia-off').hidden=IA;$('#f-chat').hidden=!IA;
  todo();cards();sala();piloto();como();apps();const h=location.hash.slice(1);ir(['recepcion','despacho','asistente','reunion','areas','apps','margenes','piloto','como'].includes(h)?h:'recepcion');if(!RES)cargarRes(false);}
 async function cargarRes(forzar){try{const j=await api('ofiResumen',{refrescar:forzar});RES=j.resumen;}catch(e){$('#r-al').textContent=msgErr(e);}kpis();piloto();}
 $('#f-login').onsubmit=async ev=>{ev.preventDefault();$('#l-err').textContent='Entrando…';S={u:$('#l-u').value.trim().toLowerCase(),c:$('#l-c').value,rec:$('#l-rec').checked};
  try{entrar(await api('ofiDatos'));}catch(e){if(e&&e.error==='cambiar_clave'){$('#f-login').hidden=true;$('#f-nueva').hidden=false;$('#l-err').textContent='';}else $('#l-err').textContent=msgErr(e);}};
 $('#f-nueva').onsubmit=async ev=>{ev.preventDefault();$('#n-err').textContent='Guardando…';try{await api('cambiarClave',{nueva:$('#n-c').value});S.c=$('#n-c').value;entrar(await api('ofiDatos'));}catch(e){$('#n-err').textContent=msgErr(e);}};
 $('#b-out').onclick=()=>{try{sessionStorage.removeItem('ofi-s');localStorage.removeItem('ofi-s');}catch(e){}location.reload();};
-$('#b-act').onclick=async()=>{try{const j=await api('ofiDatos');TAREAS=mapT(j.bandeja);todo();}catch(e){}RES=null;piloto();cargarRes(true);};
+$('#b-act').onclick=async()=>{try{const j=await api('ofiDatos');TAREAS=mapT(j.bandeja);pintarParte(j.parte);todo();}catch(e){}RES=null;piloto();cargarRes(true);};
 $('#t-area').innerHTML=AREAS.map(a=>'<option value="'+a.id+'">'+esc(a.nom)+'</option>').join('');
 $('#f-tarea').onsubmit=async ev=>{ev.preventDefault();const txt=$('#t-txt').value.trim();if(!txt){alertar('Escribí la tarea.');return;}alertar('Mandando…');
  try{const a=AREAS.find(x=>x.id===$('#t-area').value);const j=await api('ofiNueva',{area:a.id,agente:a.ag,empresa:$('#t-emp').value,texto:txt});TAREAS=mapT(j.bandeja);$('#t-txt').value='';alertar('Quedó en la bandeja.');todo();}catch(e){alertar(msgErr(e));}};
