@@ -70,6 +70,7 @@ textarea{min-height:120px}
 .pick input{width:auto}
 .out{white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:14px}
 .note{font-size:13px;color:var(--mut)}
+#listas label{display:grid;gap:4px;font-size:14px;color:var(--mut)}#listas label select,#listas label input{color:var(--ink)}
 footer{border-top:1px solid var(--line);padding-block:20px;color:var(--mut);font-size:13px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style>
@@ -108,6 +109,7 @@ footer{border-top:1px solid var(--line);padding-block:20px;color:var(--mut);font
   <button role="tab" id="tab-reunion" data-v="reunion">Sala de reuniones</button>
   <button role="tab" id="tab-areas" data-v="areas">Áreas y agentes</button>
   <button role="tab" id="tab-apps" data-v="apps">Apps</button>
+  <button role="tab" id="tab-listas" data-v="listas">Listas y costos</button>
   <button role="tab" id="tab-margenes" data-v="margenes">Márgenes</button>
   <button role="tab" id="tab-piloto" data-v="piloto">Cobranzas y caja</button>
   <button role="tab" id="tab-como" data-v="como">Cómo trabaja</button>
@@ -136,6 +138,7 @@ footer{border-top:1px solid var(--line);padding-block:20px;color:var(--mut);font
       <button data-f="ok" aria-pressed="false">Aprobadas</button>
       <button data-f="back" aria-pressed="false">Devueltas</button>
     </div>
+    <p class="note" id="b-msg" aria-live="polite"></p>
     <div id="bandeja" style="display:grid;gap:12px"></div>
     <details class="card"><summary style="cursor:pointer;font-weight:600">Cargar una tarea o una conclusión</summary>
       <form id="f-tarea" style="display:grid;gap:10px;margin-top:12px">
@@ -186,6 +189,50 @@ footer{border-top:1px solid var(--line);padding-block:20px;color:var(--mut);font
     <p class="lead">La oficina no reemplaza las apps: las abre y lee lo que muestran. Cada agente trabaja sobre la app de su área y deja en el despacho solo lo que necesita tu OK.</p>
     <div class="cols" id="appcards"></div>
     <p class="note">Las apps entran con el usuario de caja de cada persona. El código de las cuatro está en un repositorio público de GitHub; los datos no, porque se piden con usuario y clave.</p>
+  </section>
+
+  <section id="listas" hidden>
+    <h2>Listas y costos</h2>
+    <p class="lead">Subí una lista de proveedor o nuestra lista de venta (Excel, CSV o PDF). El agente la compara con Netegia artículo por artículo. Los costos que marques van al Despacho y se cargan en la Lista de costos de Netegia recién cuando Dirección los aprueba. El precio de venta no se toca.</p>
+    <form id="f-lista" class="card" style="display:grid;gap:12px">
+      <div class="cols" style="gap:12px">
+        <label>Empresa<select id="l-emp"><option>Centonara</option><option>Centopex</option></select></label>
+        <label>Qué lista es<select id="l-tipo"><option value="costo">De proveedor (compara costos)</option><option value="venta">Nuestra lista de venta (compara precios)</option></select></label>
+        <label>Nombre de la lista<input id="l-nom" placeholder="Ej.: Proveedor X diciembre"></label>
+      </div>
+      <div class="cols" style="gap:12px">
+        <label>Precios<select id="l-iva"><option value="0">Sin IVA</option><option value="21">Con IVA 21 %</option><option value="10.5">Con IVA 10,5 %</option></select></label>
+        <label>Moneda<select id="l-mon"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
+        <label>Tipo de cambio (si es en dólares)<input id="l-tc" type="number" step="0.01" inputmode="decimal"></label>
+        <label>Bonificación del proveedor %<input id="l-bon" type="number" step="0.01" value="0" inputmode="decimal"></label>
+      </div>
+      <label>Archivo<input id="l-file" type="file" accept=".xlsx,.xls,.csv,.pdf"></label>
+      <span class="note" id="l-st" aria-live="polite"></span>
+    </form>
+    <div id="l-map" class="card" hidden>
+      <h3>Revisá las columnas</h3>
+      <div class="cols" style="gap:12px">
+        <label id="l-hoja-w" hidden>Hoja<select id="l-hoja"></select></label>
+        <label>Código<select id="l-cc"></select></label>
+        <label>Descripción<select id="l-cd"></select></label>
+        <label>Precio<select id="l-cp"></select></label>
+      </div>
+      <div class="scroll" style="margin-top:10px"><table id="l-prev"></table></div>
+      <div class="row" style="margin-top:10px"><button class="b p" id="l-comp" type="button">Comparar con Netegia</button><span class="note" id="l-st2" aria-live="polite"></span></div>
+    </div>
+    <div id="l-res" hidden>
+      <div class="kpis" id="l-kpis"></div>
+      <div class="seg" id="l-fil" role="group" aria-label="Filtrar resultados">
+        <button data-f="todos" aria-pressed="true">Todos</button>
+        <button data-f="suben" aria-pressed="false">Suben</button>
+        <button data-f="bajan" aria-pressed="false">Bajan</button>
+        <button data-f="sincosto" aria-pressed="false">Sin costo en Netegia</button>
+        <button data-f="margen" aria-pressed="false">Margen menor a 30 %</button>
+      </div>
+      <div class="scroll"><table class="stack" id="l-tab"><thead><tr><th></th><th>Código</th><th>Artículo</th><th class="n">Actual en Netegia</th><th class="n">Lista (sin IVA)</th><th class="n">Diferencia</th><th class="n">Margen antes</th><th class="n">Margen después</th></tr></thead><tbody></tbody></table></div>
+      <div class="row" id="l-acc"><button class="b p" id="l-prop" type="button">Proponer actualizar costos</button><span class="note" id="l-st3" aria-live="polite"></span></div>
+      <details class="card"><summary style="cursor:pointer;font-weight:600" id="l-noenc-t">No encontrados en Netegia</summary><div class="scroll"><table class="stack" id="l-noenc"><thead><tr><th>Código</th><th>Descripción</th><th class="n">Precio (sin IVA)</th></tr></thead><tbody></tbody></table></div></details>
+    </div>
   </section>
 
   <section id="margenes" hidden>
@@ -275,7 +322,7 @@ const money=v=>(v<0?'− ':'')+'$ '+Math.abs(v).toLocaleString('es-AR');
 const estado=t=>t.estado||'pend';
 async function api(action,extra){const body=Object.assign({action,usuario:S.u,clave:S.c},extra||{});const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw j;return j;}
 const msgErr=e=>{const c=e&&e.error;return c==='clave'?'Usuario o clave incorrectos.':c==='bloqueado'?'Demasiados intentos. Esperá 15 minutos.':c==='no_autorizado'?'La oficina es solo para Dirección.':c==='clave_debil'?'La clave tiene que tener 8 caracteres como mínimo.':c==='sin_ia'?'Falta conectar la IA de la empresa.':'No se pudo conectar. Probá de nuevo.'+(e&&e.detalle?' ('+e.detalle+')':'');};
-const mapT=b=>(b||[]).map(t=>({id:t.id,area:t.area,ag:t.agente||'',estado:t.estado,cuando:t.creada+(t.por?' · '+t.por:''),txt:(t.empresa&&t.empresa!=='Ambas'?t.empresa+' · ':'')+t.texto,vence:false,res:t.resuelta?(t.estado==='ok'?'Aprobó ':'Devolvió ')+t.resolvio+' · '+t.resuelta:''}));
+const mapT=b=>(b||[]).map(t=>({costos:/^costos:/.test(t.nota||''),id:t.id,area:t.area,ag:t.agente||'',estado:t.estado,cuando:t.creada+(t.por?' · '+t.por:''),txt:(t.empresa&&t.empresa!=='Ambas'?t.empresa+' · ':'')+t.texto,vence:false,res:t.resuelta?(t.estado==='ok'?'Aprobó ':'Devolvió ')+t.resolvio+' · '+t.resuelta:''}));
 function guardarSesion(){try{const v=JSON.stringify(S);sessionStorage.setItem('ofi-s',v);if(S.rec)localStorage.setItem('ofi-s',v);}catch(e){}}
 function leerSesion(){try{return JSON.parse(sessionStorage.getItem('ofi-s')||localStorage.getItem('ofi-s')||'null');}catch(e){return null;}}
 const luz=a=>{if(!a.act&&!TAREAS.some(t=>t.area===a.id))return'';const ts=TAREAS.filter(t=>t.area===a.id&&estado(t)==='pend');return ts.length?(ts.some(t=>!t.vence)?'r':'a'):'g';};
@@ -287,11 +334,13 @@ function torre(){$('#tower').innerHTML=AREAS.map(a=>{const l=luz(a);const n=TARE
  $$('#tower .floor').forEach(b=>b.onclick=()=>{ir('areas');const c=document.getElementById('area-'+b.dataset.a);if(c)c.scrollIntoView({behavior:'smooth',block:'start'});});}
 let FIL='pend';
 function bandeja(){const ts=TAREAS.filter(t=>estado(t)===FIL);const a=id=>AREAS.find(x=>x.id===id);
- $('#bandeja').innerHTML=ts.length?ts.map(t=>'<div class="task '+(FIL==='ok'?'ok':FIL==='back'?'back':'')+'"><div class="meta">'+esc(t.cuando)+' · '+esc(a(t.area).nom)+' · '+esc(t.ag)+'</div><div>'+esc(t.txt)+'</div>'+(t.res?'<div class="meta">'+esc(t.res)+'</div>':'')+'<div class="row">'+(FIL==='pend'?'<button class="b p" data-ok="'+t.id+'">Aprobar</button><button class="b" data-back="'+t.id+'">Devolver</button>':'<button class="b" data-undo="'+t.id+'">Volver a la bandeja</button>')+'</div></div>').join(''):'<p class="note">No hay tareas en esta lista.</p>';
+ $('#bandeja').innerHTML=ts.length?ts.map(t=>'<div class="task '+(FIL==='ok'?'ok':FIL==='back'?'back':'')+'"><div class="meta">'+esc(t.cuando)+' · '+esc(a(t.area).nom)+' · '+esc(t.ag)+'</div><div>'+esc(t.txt)+'</div>'+(t.costos&&FIL==='pend'?'<div class="meta" style="color:var(--red)">Al aprobar, estos costos se cargan en Netegia.</div>':'')+(t.res?'<div class="meta">'+esc(t.res)+'</div>':'')+'<div class="row">'+(FIL==='pend'?'<button class="b p" data-ok="'+t.id+'">Aprobar</button><button class="b" data-back="'+t.id+'">Devolver</button>':'<button class="b" data-undo="'+t.id+'">Volver a la bandeja</button>')+'</div></div>').join(''):'<p class="note">No hay tareas en esta lista.</p>';
  $$('[data-ok]').forEach(b=>b.onclick=()=>accion(b.dataset.ok,'ok'));
  $$('[data-back]').forEach(b=>b.onclick=()=>accion(b.dataset.back,'back'));
  $$('[data-undo]').forEach(b=>b.onclick=()=>accion(b.dataset.undo,'pend'));}
-async function accion(id,estado){$$('#bandeja button').forEach(b=>b.disabled=true);try{const j=await api('ofiAccion',{id,estado});TAREAS=mapT(j.bandeja);}catch(e){alertar(msgErr(e));}todo();}
+async function accion(id,estado){const t=TAREAS.find(x=>x.id===id),cos=t&&t.costos&&estado==='ok';if(cos&&!window.confirm('Al aprobar se cargan estos costos en la Lista de costos de Netegia. El precio de venta no cambia. ¿Seguimos?'))return;
+ $$('#bandeja button').forEach(b=>b.disabled=true);$('#b-msg').textContent=cos?'Cargando costos en Netegia…':'';
+ try{const j=await api('ofiAccion',{id,estado});TAREAS=mapT(j.bandeja);$('#b-msg').textContent=j.mensaje||'';}catch(e){$('#b-msg').textContent=msgErr(e);}todo();}
 function alertar(t){const m=$('#t-msg');if(m)m.textContent=t;}
 $$('#filtro button').forEach(b=>b.onclick=()=>{FIL=b.dataset.f;$$('#filtro button').forEach(x=>x.setAttribute('aria-pressed',x===b));bandeja();});
 let ALC='todas';
@@ -327,8 +376,68 @@ $$('nav.tabs button').forEach(b=>b.onclick=()=>ir(b.dataset.v));
 window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(document.getElementById(h)&&h!=='')ir(h);});
 function pintarParte(p){const c=$('#parte-card');if(!p||!p.texto){c.hidden=true;return;}c.hidden=false;$('#parte').textContent=p.texto;}
 $('#copiar-parte').onclick=async()=>{try{await navigator.clipboard.writeText($('#parte').textContent);$('#parte-msg').textContent='Copiado. Pegalo en Mensajes o en Instinct.';}catch(e){$('#parte-msg').textContent='No se pudo copiar: seleccioná el texto y copialo a mano.';}};
+/* ---------- listas y costos ---------- */
+let LROWS=[],LSHEETS=null,LHEAD=0,LRES=null,LFIL='todos';const LSEL=new Set();
+function cargarScript(src){return new Promise((ok,mal)=>{if(document.querySelector('script[src="'+src+'"]'))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=mal;document.head.appendChild(s);});}
+const pct=v=>v==null?'':(v>0?'+':'')+String(v).replace('.',',')+' %';
+async function leerPDF(buf){await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ const pdf=await pdfjsLib.getDocument({data:buf}).promise;const rows=[];
+ for(let p=1;p<=pdf.numPages;p++){const tc=await (await pdf.getPage(p)).getTextContent();const lin={};
+  tc.items.forEach(it=>{const s=it.str.trim();if(!s)return;const y=Math.round(it.transform[5]/3);(lin[y]=lin[y]||[]).push({x:it.transform[4],w:it.width||0,s});});
+  Object.keys(lin).map(Number).sort((a,b)=>b-a).forEach(y=>{const its=lin[y].sort((a,b)=>a.x-b.x);const cells=[];let last=null;its.forEach(it=>{if(last&&it.x-(last.x+last.w)<4){cells[cells.length-1]+=' '+it.s;last={x:last.x,w:it.x+it.w-last.x};}else{cells.push(it.s);last={x:it.x,w:it.w};}});rows.push(cells);});}
+ return rows;}
+function aNum(v){let t=String(v).replace(/[^\d,.\-]/g,'');if(!t)return NaN;const c=t.lastIndexOf(','),d=t.lastIndexOf('.');
+ if(c>=0&&d>=0)t=c>d?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');
+ else if(c>=0)t=/^-?[1-9]\d{0,2}(,\d{3})+$/.test(t)?t.replace(/,/g,''):t.replace(',','.');
+ else if(d>=0&&/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');return Number(t);}
+async function leerXLS(buf,csv){await cargarScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');let wb;if(csv){let t=new TextDecoder('utf-8').decode(buf);if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(buf);wb=XLSX.read(t,{type:'string'});}else wb=XLSX.read(buf,{type:'array'});const hojas={};wb.SheetNames.forEach(n=>{hojas[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''}).filter(r=>r.some(c=>String(c).trim()!==''));});return hojas;}
+function elegirCols(){const R=LROWS;LHEAD=-1;for(let i=0;i<Math.min(20,R.length);i++){const t=R[i].join(' ').toLowerCase();if(/c[oó]d|art[ií]culo|descrip/.test(t)&&/precio|importe|valor|lista|costo|\$/.test(t)){LHEAD=i;break;}}
+ const head=LHEAD>=0?R[LHEAD]:[];const n=Math.max(...R.slice(0,200).map(r=>r.length),1);
+ const nom=i=>String.fromCharCode(65+(i%26))+(i>=26?Math.floor(i/26):'')+(head[i]?': '+String(head[i]).slice(0,30):'');
+ const num=i=>R.slice(LHEAD+1,LHEAD+60).filter(r=>/^\$?\s*[\d.,]+$/.test(String(r[i]||'').trim())&&/\d/.test(String(r[i]||''))).length;
+ let cc=head.findIndex(h=>/c[oó]d/i.test(h)),cd=head.findIndex(h=>/desc|art[ií]culo|producto|detalle/i.test(h)),cp=head.findIndex(h=>/precio|importe|valor|lista|costo/i.test(h));
+ if(cp<0){let best=-1,bn=-1;for(let i=0;i<n;i++){const k=num(i);if(k>=bn){bn=k;best=i;}}cp=best;}if(cc<0)cc=0;if(cd<0)cd=cc===0&&n>1?1:0;
+ const op=sel=>Array.from({length:n},(_, i)=>'<option value="'+i+'"'+(i===sel?' selected':'')+'>'+esc(nom(i))+'</option>').join('');
+ $('#l-cc').innerHTML='<option value="-1">(no tiene)</option>'+op(cc);$('#l-cd').innerHTML='<option value="-1">(no tiene)</option>'+op(cd);$('#l-cp').innerHTML=op(cp);previa();}
+function previa(){const R=LROWS.slice(LHEAD+1,LHEAD+9),c=[+$('#l-cc').value,+$('#l-cd').value,+$('#l-cp').value];
+ $('#l-prev').innerHTML='<thead><tr><th>Código</th><th>Descripción</th><th class="n">Precio</th></tr></thead><tbody>'+R.map(r=>'<tr><td>'+esc(c[0]>=0?r[c[0]]:'')+'</td><td>'+esc(c[1]>=0?r[c[1]]:'')+'</td><td class="n">'+esc(r[c[2]])+'</td></tr>').join('')+'</tbody>';
+ $('#l-st2').textContent=(LROWS.length-LHEAD-1)+' filas en la lista.';}
+['#l-cc','#l-cd','#l-cp'].forEach(s=>$(s).onchange=previa);
+$('#l-hoja').onchange=()=>{LROWS=LSHEETS[$('#l-hoja').value]||[];elegirCols();};
+$('#l-file').onchange=async()=>{const f=$('#l-file').files[0];if(!f)return;$('#l-st').textContent='Leyendo '+f.name+'…';$('#l-res').hidden=true;
+ try{const buf=await f.arrayBuffer();if(/\.pdf$/i.test(f.name)){LSHEETS=null;LROWS=await leerPDF(buf);$('#l-hoja-w').hidden=true;}
+  else{LSHEETS=await leerXLS(buf,/\.csv$/i.test(f.name));const ns=Object.keys(LSHEETS).sort((a,b)=>LSHEETS[b].length-LSHEETS[a].length);$('#l-hoja').innerHTML=ns.map(n=>'<option>'+esc(n)+'</option>').join('');$('#l-hoja-w').hidden=ns.length<2;LROWS=LSHEETS[ns[0]]||[];}
+  if(!$('#l-nom').value)$('#l-nom').value=f.name.replace(/\.[^.]+$/,'');
+  if(!LROWS.length){$('#l-st').textContent='No encontré filas en el archivo.';return;}
+  $('#l-st').textContent='Listo. Revisá que las columnas estén bien elegidas.';$('#l-map').hidden=false;elegirCols();}
+ catch(e){$('#l-st').textContent='No pude leer el archivo ('+(e.message||e)+').';}};
+$('#l-comp').onclick=async()=>{const c=[+$('#l-cc').value,+$('#l-cd').value,+$('#l-cp').value];
+ const filas=LROWS.slice(LHEAD+1).map(r=>({codigo:c[0]>=0?String(r[c[0]]||'').trim():'',descripcion:c[1]>=0?String(r[c[1]]||'').trim():'',precio:aNum(r[c[2]]||'')})).filter(f=>f.precio>0&&(f.codigo||f.descripcion));
+ if(!filas.length){$('#l-st2').textContent='No hay filas con precio. Revisá la columna de precio.';return;}
+ const usd=$('#l-mon').value==='USD',iva=Number($('#l-iva').value);if(usd&&!Number($('#l-tc').value)){$('#l-st2').textContent='Poné el tipo de cambio.';return;}
+ $('#l-st2').textContent='Comparando '+filas.length+' filas con Netegia…';$('#l-comp').disabled=true;
+ try{LRES=await api('ofiListaComparar',{empresa:$('#l-emp').value,tipo:$('#l-tipo').value,lista:$('#l-nom').value,filas,iva:iva>0,alicuota:iva||21,moneda:$('#l-mon').value,tc:Number($('#l-tc').value)||0,bonif:Number($('#l-bon').value)||0});
+  LSEL.clear();LRES.filas.forEach(f=>{if(f.actual==null||Math.abs(f.dif||0)>=0.01)LSEL.add(f.codigo);});LFIL='todos';$$('#l-fil button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='todos'));
+  $('#l-st2').textContent='';pintarLista();$('#l-res').hidden=false;$('#l-res').scrollIntoView({behavior:'smooth'});}
+ catch(e){$('#l-st2').textContent=msgErr(e);}$('#l-comp').disabled=false;};
+function pintarLista(){const R=LRES,esC=R.tipo==='costo',F=R.filas;const sub=F.filter(f=>f.dif>0).length,baj=F.filter(f=>f.dif<0).length,sc=F.filter(f=>f.actual==null).length;
+ $('#l-kpis').innerHTML=[[F.length,'Artículos encontrados en '+R.empresa],[sub,'Suben'],[baj,'Bajan'],[sc,esC?'Sin costo cargado hoy':'Sin precio de venta hoy'],[R.noEncontrados.length,'No encontrados en Netegia']].map(k=>'<div class="kpi"><b>'+esc(k[0])+'</b><span>'+esc(k[1])+'</span></div>').join('');
+ const vis=F.filter(f=>LFIL==='todos'||(LFIL==='suben'&&f.dif>0)||(LFIL==='bajan'&&f.dif<0)||(LFIL==='sincosto'&&f.actual==null)||(LFIL==='margen'&&f.margen!=null&&f.margen<30));
+ $('#l-tab thead tr th:first-child').innerHTML=esC?'<input type="checkbox" id="l-all" aria-label="Marcar todos" style="width:auto">':'';
+ $('#l-tab tbody').innerHTML=vis.slice(0,1500).map(f=>'<tr><td>'+(esC?'<input type="checkbox" data-lc="'+esc(f.codigo)+'"'+(LSEL.has(f.codigo)?' checked':'')+' style="width:auto" aria-label="Actualizar '+esc(f.codigo)+'">':'')+'</td><td>'+esc(f.codigo)+'</td><td>'+esc(f.articulo)+'</td><td class="n">'+(f.actual==null?'sin cargar':money(Math.round(f.actual)))+'</td><td class="n">'+money(Math.round(f.nuevo))+'</td><td class="n" style="color:'+(f.dif>0?'var(--red)':f.dif<0?'var(--green)':'inherit')+'">'+pct(f.dif)+'</td><td class="n">'+(f.margenAntes==null?'':esc(String(f.margenAntes).replace('.',','))+' %')+'</td><td class="n" style="'+(f.margen!=null&&f.margen<30?'color:var(--red);font-weight:600':'')+'">'+(f.margen==null?'':esc(String(f.margen).replace('.',','))+' %')+'</td></tr>').join('')||'<tr><td colspan="8">No hay artículos en este filtro.</td></tr>';
+ $$('[data-lc]').forEach(c=>c.onchange=()=>{c.checked?LSEL.add(c.dataset.lc):LSEL.delete(c.dataset.lc);acc();});
+ const all=$('#l-all');if(all)all.onchange=()=>{vis.forEach(f=>all.checked?LSEL.add(f.codigo):LSEL.delete(f.codigo));pintarLista();};
+ $('#l-noenc-t').textContent='No encontrados en Netegia ('+R.noEncontrados.length+')';
+ $('#l-noenc tbody').innerHTML=R.noEncontrados.map(f=>'<tr><td>'+esc(f.codigo)+'</td><td>'+esc(f.descripcion)+'</td><td class="n">'+money(Math.round(f.precio))+'</td></tr>').join('');acc();}
+function acc(){const esC=LRES&&LRES.tipo==='costo';$('#l-prop').hidden=!esC;$('#l-prop').textContent='Proponer actualizar '+LSEL.size+' costo(s)';$('#l-prop').disabled=!LSEL.size;
+ if(!esC)$('#l-st3').textContent='Es nuestra lista de venta: el agente solo compara. Los precios de venta no se cambian desde la oficina.';}
+$$('#l-fil button').forEach(b=>b.onclick=()=>{LFIL=b.dataset.f;$$('#l-fil button').forEach(x=>x.setAttribute('aria-pressed',x===b));pintarLista();});
+$('#l-prop').onclick=async()=>{if(!LSEL.size)return;$('#l-st3').textContent='Mandando al Despacho…';$('#l-prop').disabled=true;
+ try{const j=await api('ofiCostosProponer',{lote:LRES.lote,codigos:[...LSEL]});TAREAS=mapT(j.bandeja);todo();$('#l-st3').textContent=j.propuestos+' costo(s) quedaron en el Despacho para aprobar. Al aprobar se cargan en Netegia.';}
+ catch(e){$('#l-st3').textContent=msgErr(e);$('#l-prop').disabled=false;}};
+
 function entrar(j){guardarSesion();pintarParte(j.parte);TAREAS=mapT(j.bandeja);RES=j.resumen;IA=!!j.ia;$('#login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;$('#sesion').hidden=false;$('#who').textContent=j.nombre||S.u;$('#ia-off').hidden=IA;$('#f-chat').hidden=!IA;
- todo();cards();sala();piloto();como();apps();const h=location.hash.slice(1);ir(['recepcion','despacho','asistente','reunion','areas','apps','margenes','piloto','como'].includes(h)?h:'recepcion');if(!RES)cargarRes(false);}
+ todo();cards();sala();piloto();como();apps();const h=location.hash.slice(1);ir(['recepcion','despacho','asistente','reunion','areas','apps','listas','margenes','piloto','como'].includes(h)?h:'recepcion');if(!RES)cargarRes(false);}
 async function cargarRes(forzar){try{const j=await api('ofiResumen',{refrescar:forzar});RES=j.resumen;}catch(e){$('#r-al').textContent=msgErr(e);}kpis();piloto();}
 $('#f-login').onsubmit=async ev=>{ev.preventDefault();$('#l-err').textContent='Entrando…';S={u:$('#l-u').value.trim().toLowerCase(),c:$('#l-c').value,rec:$('#l-rec').checked};
  try{entrar(await api('ofiDatos'));}catch(e){if(e&&e.error==='cambiar_clave'){$('#f-login').hidden=true;$('#f-nueva').hidden=false;$('#l-err').textContent='';}else $('#l-err').textContent=msgErr(e);}};
