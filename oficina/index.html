@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Oficina Operativa Centonara Centopex</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mut:light-dark(#5b6170,#9aa1b0);--line:light-dark(#e3e5ea,#262b35);--panel:light-dark(#f6f7f9,#161a21);--red:light-dark(#c1121f,#ff5a63);--blue:light-dark(#0b4f8a,#6fb0ee);--amber:light-dark(#a15c00,#f0b44c);--green:light-dark(#1d7a46,#4cc483);--top:light-dark(#0b4f8a,#0b2a47)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Literata,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header.top{background:var(--top);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px);padding-bottom:22px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+header.top h1{font-size:clamp(26px,4vw,40px)}
+header.top p{margin:4px 0 0;opacity:.85;font-size:14px}
+.tag{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:3px 10px;font-size:13px}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+nav.tabs button{flex:none;font:inherit;font-size:15px;background:none;border:0;border-bottom:3px solid transparent;padding:12px 12px;color:var(--mut);cursor:pointer;min-height:44px}
+nav.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red);font-weight:600}
+main{padding-block:28px 48px;max-width:1240px;margin:0 auto}
+section{display:grid;gap:20px}
+.lead{font-size:17px;max-width:70ch;margin:0;color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel)}
+.kpi b{display:block;font-family:Literata,Georgia,serif;font-size:36px;font-weight:600;line-height:1.1}
+.kpi span{color:var(--mut);font-size:14px}
+.tower{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.floor{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 16px 12px 0;border-top:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;font:inherit;color:inherit;min-height:56px}
+.floor:first-child{border-top:0}
+.floor:hover{background:var(--panel)}
+.floor .n{align-self:stretch;display:grid;place-items:center;background:var(--panel);font-weight:700;font-size:13px;color:var(--mut)}
+.floor .t{font-weight:600}.floor .d{color:var(--mut);font-size:14px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+.r{background:var(--red)}.a{background:var(--amber)}.g{background:var(--green)}
+.scope{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin-left:6px;white-space:nowrap}
+.pilot{color:var(--red);border-color:var(--red)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.card h3{font-size:20px;margin-bottom:6px}
+.card .who{color:var(--mut);font-size:14px;margin-bottom:10px}
+.card dl{margin:0;display:grid;gap:8px}.card dt{font-size:13px;color:var(--mut)}.card dd{margin:0}
+.task{display:grid;gap:8px;border:1px solid var(--line);border-left:4px solid var(--red);border-radius:10px;padding:14px;background:var(--bg)}
+.task.ok{border-left-color:var(--green);opacity:.75}.task.back{border-left-color:var(--amber)}
+.task .meta{font-size:13px;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button.b{font:inherit;font-size:15px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 14px;min-height:44px;cursor:pointer}
+button.b.p{background:var(--blue);color:#fff;border-color:var(--blue)}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{font:inherit;font-size:14px;border:1px solid var(--line);background:none;color:var(--mut);border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;color:var(--mut);font-weight:600;border-bottom:1px solid var(--line);padding:8px 10px 8px 0;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps{counter-reset:s;display:grid;gap:10px;padding:0;margin:0;list-style:none}
+.steps li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700}
+.steps li.you::before{background:var(--red)}
+textarea,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+textarea{min-height:120px}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;min-height:40px}
+.pick input{width:auto}
+.out{white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:14px}
+.note{font-size:13px;color:var(--mut)}
+footer{border-top:1px solid var(--line);padding-block:20px;color:var(--mut);font-size:13px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="top pad">
+  <div>
+    <h1>Oficina Operativa Centonara · Centopex</h1>
+    <p>Propuesta V1 · mismo esquema que Siembra Executive Office, en una oficina aparte</p>
+  </div>
+  <span class="tag">Prototipo con datos ficticios: nada se conecta ni se ejecuta solo</span>
+</header>
+<nav class="tabs pad" role="tablist" aria-label="Secciones">
+  <button role="tab" id="tab-recepcion" data-v="recepcion">Recepción</button>
+  <button role="tab" id="tab-despacho" data-v="despacho">Despacho</button>
+  <button role="tab" id="tab-reunion" data-v="reunion">Sala de reuniones</button>
+  <button role="tab" id="tab-areas" data-v="areas">Áreas y agentes</button>
+  <button role="tab" id="tab-apps" data-v="apps">Apps</button>
+  <button role="tab" id="tab-margenes" data-v="margenes">Márgenes</button>
+  <button role="tab" id="tab-piloto" data-v="piloto">Piloto cobranzas y caja</button>
+  <button role="tab" id="tab-como" data-v="como">Cómo trabaja</button>
+</nav>
+
+<main class="pad">
+  <section id="recepcion">
+    <h2>Recepción</h2>
+    <p class="lead">Un solo edificio con un piso por área. Cada piso dice si es de las dos empresas o de una sola, y prende rojo cuando espera tu OK. Tocá un piso para ver su agente y sus tareas.</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="tower" id="tower"></div>
+    <p class="note">Rojo: espera tu OK. Amarillo: algo vence en 48 horas. Verde: nada pendiente. Gris: área diseñada, todavía sin activar.</p>
+  </section>
+
+  <section id="despacho" hidden>
+    <h2>Despacho de dirección</h2>
+    <p class="lead">Lo que las áreas dejan para que apruebes. Nada que mueva plata, cambie precios, escriba en Netegia o mande mensajes sale sin pasar por acá.</p>
+    <div class="seg" id="filtro" role="group" aria-label="Filtrar bandeja">
+      <button data-f="pend" aria-pressed="true">Para aprobar</button>
+      <button data-f="ok" aria-pressed="false">Aprobadas</button>
+      <button data-f="back" aria-pressed="false">Devueltas</button>
+    </div>
+    <div id="bandeja" style="display:grid;gap:12px"></div>
+    <p class="note">En este prototipo la bandeja se guarda solo en este navegador.</p>
+  </section>
+
+  <section id="reunion" hidden>
+    <h2>Sala de reuniones</h2>
+    <p class="lead">Elegí el tema y quiénes se sientan. Se arma una sola instrucción: cada agente opina desde su área y la conclusión, con responsables y fechas, vuelve a tu despacho.</p>
+    <div class="seg" id="comites" role="group" aria-label="Comités"></div>
+    <label for="tema" class="note">Tema de la reunión</label>
+    <textarea id="tema"></textarea>
+    <div class="note">Quiénes se sientan</div>
+    <div class="pick" id="sillas"></div>
+    <div class="row"><button class="b p" id="armar">Armar la instrucción</button><button class="b" id="copiar">Copiar</button><span class="note" id="copiado" aria-live="polite"></span></div>
+    <div class="out" id="instruccion" hidden></div>
+  </section>
+
+  <section id="areas" hidden>
+    <h2>Áreas y agentes</h2>
+    <p class="lead">Doce áreas. Cada una tiene un responsable de carne y hueso y un agente que le arma el trabajo. Las de las dos empresas comparten equipo; lo que depende del CUIT queda separado.</p>
+    <div class="seg" id="alcance" role="group" aria-label="Filtrar por alcance">
+      <button data-s="todas" aria-pressed="true">Todas</button>
+      <button data-s="Compartida" aria-pressed="false">Compartidas</button>
+      <button data-s="Por empresa" aria-pressed="false">Por empresa</button>
+      <button data-s="activa" aria-pressed="false">Activas en el piloto</button>
+    </div>
+    <div class="cols" id="cards"></div>
+  </section>
+
+  <section id="apps" hidden>
+    <h2>Apps que ya usan</h2>
+    <p class="lead">La oficina no reemplaza las apps: las abre y lee lo que muestran. Cada agente trabaja sobre la app de su área y deja en el despacho solo lo que necesita tu OK.</p>
+    <div class="cols" id="appcards"></div>
+    <p class="note">Las apps entran con el usuario de caja de cada persona. El código de las cuatro está en un repositorio público de GitHub; los datos no, porque se piden con usuario y clave.</p>
+  </section>
+
+  <section id="margenes" hidden>
+    <h2>Monitor de márgenes</h2>
+    <p class="lead">El agente de Costos mira el margen de cada empresa por separado y avisa al despacho cuando baja del piso que fijes. Hoy está diseñado: falta el costo real de importación y tu OK para leer datos reales.</p>
+    <div class="scroll"><table class="stack" id="mtabla"><thead><tr><th>Qué mira</th><th>De dónde sale</th><th>Cuándo avisa</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+    <p class="note">Los pisos de alerta son una propuesta para que los fijes vos. Ninguna alerta cambia precios: solo avisa.</p>
+  </section>
+
+  <section id="piloto" hidden>
+    <h2>Piloto: cobranzas y caja</h2>
+    <p class="lead">Cruce de facturas de Netegia con acreditaciones del banco y cobros anotados en Excel, cada empresa por separado. Los cuatro casos de prueba dan bien y quedan 4 excepciones abiertas. Todos los montos son ficticios.</p>
+    <div class="scroll"><table class="stack" id="totales"><thead><tr><th>Concepto</th><th class="n">Centonara</th><th class="n">Centopex</th><th class="n">Grupo</th></tr></thead><tbody></tbody></table></div>
+    <h3>Los cuatro casos</h3>
+    <div class="scroll"><table class="stack" id="casos"><thead><tr><th>Caso</th><th>Empresa</th><th>Qué dio</th><th>Resultado</th></tr></thead><tbody></tbody></table></div>
+    <h3>Excepciones abiertas</h3>
+    <div class="scroll"><table class="stack" id="excep"><thead><tr><th>Id</th><th>Empresa</th><th>Tipo</th><th class="n">Importe</th><th>Responsable</th><th>Próximo paso</th><th>Evidencia</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="como" hidden>
+    <h2>Cómo trabaja</h2>
+    <p class="lead">Cada tarea sigue el mismo camino. El paso rojo es tuyo.</p>
+    <ol class="steps" id="pasos"></ol>
+    <h3>Lo que nunca hace sola</h3>
+    <ul id="limites"></ul>
+    <h3>Fases, cada una con tu OK</h3>
+    <div class="scroll"><table class="stack" id="fases"><thead><tr><th>Fase</th><th>Qué incluye</th><th>Qué sale de la empresa</th><th>Estado</th></tr></thead><tbody></tbody></table></div>
+    <h3>Separada de Siembra a Futuro</h3>
+    <p>Repositorio, datos, usuarios y claves propios. El edificio "Centonara" que hoy figura en el campus de Siembra se reemplaza por esta oficina: Siembra no guarda ni ve datos de Centonara ni de Centopex.</p>
+  </section>
+</main>
+<footer class="pad">Prototipo de la propuesta. Clientes, montos y tareas son inventados; los responsables son una propuesta a confirmar. Nada se publica, se conecta ni se ejecuta solo.</footer>
+
+<script>
+{
+const AREAS=[
+ {id:'dir',p:'P12',nom:'Dirección y seguimiento',ag:'Jefe de gabinete',resp:'Fede y Fer · coordina Matías',scope:'Compartida',act:false,
+  tareas:['Priorizar la semana','Repartir pedidos entre áreas','Seguir lo trabado','Informe del viernes'],fuente:'Bandeja de aprobación, tablero consolidado',con:'Google Drive, Gmail (lectura)',entrega:'Plan semanal con responsables y lista de lo trabado',regla:'Decide lo que cruza áreas'},
+ {id:'tes',p:'P11',nom:'Administración, Tesorería y Finanzas',ag:'Tesorería',resp:'Matías y Yani',scope:'Compartida',sub:'cuentas por empresa',act:true,
+  tareas:['Disponibilidad diaria por empresa','eCheqs y cronograma de pagos','Transferencias sin identificar','Pase entre empresas'],fuente:'App de caja, saldos de bancos en Netegia, export de eCheqs',con:'Netegia (lectura), Google Sheets',entrega:'Parte diario de disponibilidad por empresa y consolidado',regla:'Pagos y transferencias: solo con OK de Dirección'},
+ {id:'cob',p:'P10',nom:'Cobranzas',ag:'Analista de cobranzas',resp:'Yani, con los vendedores',scope:'Por empresa',sub:'equipo compartido',act:true,
+  tareas:['Cruzar acreditaciones con facturas','Cobros parciales y vencidos','Duplicados','Borradores de recordatorio'],fuente:'Facturas y saldos de Netegia, Excel de acreditaciones y de cobranzas',con:'Netegia (lectura), Google Sheets',entrega:'Excepciones con responsable, próximo paso y evidencia',regla:'Recordatorios a clientes: borrador, los manda una persona'},
+ {id:'com',p:'P9',nom:'Comercial y Pedidos',ag:'Coordinador comercial',resp:'Vendedores de cada empresa',scope:'Por empresa',act:false,
+  tareas:['Pedidos sin facturar','Presupuestos abiertos','Avance de objetivos'],fuente:'Netegia, app de comisiones',con:'Netegia (lectura)',entrega:'Lista de pedidos y presupuestos por vendedor',regla:'Precios y descuentos especiales: Dirección'},
+ {id:'fac',p:'P8',nom:'Facturación',ag:'Facturador',resp:'Administración',scope:'Por empresa',act:false,
+  tareas:['Ventas sin remito','Remitos sin factura','Notas de crédito'],fuente:'Netegia, exportaciones a Drive',con:'Netegia (lectura)',entrega:'Diferencias pedido → remito → factura',regla:'No emite en Netegia: lo hace Administración'},
+ {id:'cpr',p:'P7',nom:'Compras y Proveedores',ag:'Comprador',resp:'Matías',scope:'Por empresa',act:false,
+  tareas:['Ventas para pedir','Órdenes de compra','Cuenta corriente de proveedores'],fuente:'App de compras, Netegia',con:'Netegia (lectura)',entrega:'Pedido sugerido y vencimientos con proveedores',regla:'Compras sobre el umbral: Dirección'},
+ {id:'imp',p:'P6',nom:'Importaciones',ag:'COMEX',resp:'Dirección y Matías',scope:'Por empresa',sub:'a confirmar cuál importa',act:false,
+  tareas:['Calendario de embarques','Pagos en dólares','Despachos'],fuente:'Planilla de importaciones (falta ubicarla)',con:'Google Sheets',entrega:'Cronograma de pagos al exterior',regla:'Pagos al exterior: Dirección'},
+ {id:'log',p:'P5',nom:'Stock, Logística y Entregas',ag:'Coordinador de logística',resp:'Hugo (Benavídez) · Ignacio y Julián (Fátima)',scope:'Compartida',sub:'stock y remitos por empresa',act:false,
+  tareas:['Agenda de entregas','Ruta y viajes','Ventas sin remitir'],fuente:'App de logística, Netegia',con:'Google Sheets, Netegia (lectura)',entrega:'Hoja de ruta y avisos de lo trabado',regla:'Cambios de fecha: Logística confirma con el cliente'},
+ {id:'cos',p:'P4',nom:'Costos y Rentabilidad',ag:'Costos',resp:'Matías',scope:'Por empresa',sub:'con consolidado',act:false,
+  tareas:['Costo real con importación','Margen por producto','Margen por empresa'],fuente:'Compras, importaciones, ventas de Netegia',con:'Google Sheets, Netegia (lectura)',entrega:'Margen real contra margen de lista',regla:'Cambios de precio: nunca solos, Dirección'},
+ {id:'cont',p:'P3',nom:'Contabilidad e Impuestos',ag:'Controller y Auditor',resp:'Estudio contable (a confirmar)',scope:'Por empresa',act:false,
+  tareas:['Cierre mensual','IVA e IIBB','Control de lo cargado'],fuente:'Netegia, comprobantes',con:'Netegia (lectura), Drive',entrega:'Carpeta del mes para el estudio',regla:'Presentaciones: el estudio'},
+ {id:'rrhh',p:'P2',nom:'RR. HH.',ag:'Analista de RR. HH.',resp:'Dirección (a confirmar)',scope:'Compartida',act:false,
+  tareas:['Novedades del mes','Comisiones liquidadas'],fuente:'App de comisiones',con:'Google Sheets',entrega:'Novedades para liquidar',regla:'Sueldos y comisiones: Dirección'},
+ {id:'sis',p:'P1',nom:'Sistemas y Procesos',ag:'Procesos',resp:'Matías',scope:'Compartida',act:false,
+  tareas:['Accesos y usuarios','Automatizaciones','Bitácora'],fuente:'Repositorio y unidad compartida de la oficina',con:'GitHub privado, Google',entrega:'Altas y bajas de accesos para aprobar',regla:'Accesos nuevos: Dirección'}
+];
+const TAREAS=[
+ {id:'t1',area:'cob',ag:'Analista de cobranzas',cuando:'Hoy 9:40',txt:'Centopex · FC-A 201: el cliente pagó $800.000 de $2.000.000. Propuesta: pedirle fecha para el saldo de $1.200.000.',vence:false},
+ {id:'t2',area:'tes',ag:'Tesorería',cuando:'Hoy 9:15',txt:'Centonara · entraron $350.000 de un CUIT que no es cliente. Propuesta: pedir el comprobante al banco antes de aplicarlo.',vence:false},
+ {id:'t3',area:'tes',ag:'Tesorería',cuando:'Hoy 9:15',txt:'Centopex · el movimiento MOV-CP-0002 está dos veces en el Excel. Propuesta: marcar la fila 6 como duplicada, sin borrarla.',vence:true},
+ {id:'t4',area:'sis',ag:'Procesos',cuando:'Hoy 8:50',txt:'Aprobar el entorno para datos reales: repo privado, unidad compartida y claves de Netegia de solo lectura.',vence:false},
+ {id:'t5',area:'dir',ag:'Jefe de gabinete',cuando:'Ayer 18:30',txt:'Confirmar los responsables propuestos de las 12 áreas.',vence:true},
+ {id:'t6',area:'cos',ag:'Costos',cuando:'Hoy 10:30',txt:'Fijar el piso de alerta de margen bruto para Centonara y para Centopex.',vence:false},
+ {id:'t7',area:'sis',ag:'Procesos',cuando:'Hoy 10:30',txt:'Pasar el repositorio de las apps a privado (hoy el código es público; los datos no).',vence:false}
+];
+const COMITES={'Comité de caja':['tes','cob','dir'],'Comité comercial':['com','fac','cob'],'Mesa de costos':['cos','cpr','imp'],'Comité de dirección':['dir','tes','cos','log']};
+const TOT=[['Saldo inicial (banco + caja)',5250000,3100000],['Cobros confirmados',1210000,1405000],['Acreditado sin identificar',350000,0],['Transferencias entre empresas',-500000,500000],['Disponibilidad al cierre',6310000,5005000],['Por cobrar en Netegia',1430000,1500000],['Vencido',950000,1200000],['Diferencias a revisar',350000,2410000]];
+const CASOS=[['1. Cobro completo','Centonara','FC-A 101 queda en 0, sin excepción','Pasa'],['2. Cobro parcial','Centopex','FC-A 201 queda con $1.200.000; excepción a Cobranzas','Pasa'],['3. Transferencia sin identificar','Centonara','$350.000 en disponibilidad, sin aplicar; excepción a Tesorería','Pasa'],['4. Duplicado','Centopex','Cuenta una vez ($605.000); se marcan la fila repetida y el registro doble','Pasa'],['Control entre empresas','Ambas','Los $500.000 no son cobro y el grupo no los duplica','Pasa']];
+const EXC=[['EX-001','Centopex','Acreditación duplicada',605000,'Administración','Marcar la fila 6 como duplicada en el Excel, sin borrarla','Excel acreditaciones filas 5 y 6 · MOV-CP-0002'],['EX-002','Centonara','Transferencia sin identificar',350000,'Tesorería','Pedir comprobante al banco y consultar a vendedores','MOV-CN-0002 · Excel acreditaciones fila 3'],['EX-003','Centopex','Cobro parcial',1200000,'Cobranzas','Confirmar con el cliente fecha y medio del saldo','MOV-CP-0001 · FC-A 0098-00000201'],['EX-004','Centopex','Cobro registrado dos veces',605000,'Cobranzas','Anular la fila 5 del Excel de cobranzas con una nota','Excel cobranzas filas 4 y 5']];
+const PASOS=[['Algo la dispara','Un horario, una acreditación nueva, una factura que vence o un pedido tuyo.'],['El jefe de gabinete la asigna','La anota con su área, su empresa y el agente que la toma.'],['El agente trabaja','Lee Netegia y las planillas en modo lectura y arma el borrador con su evidencia.'],['El área se pone en rojo','Si algo sale hacia afuera o mueve plata, queda para aprobar.'],['Vos aprobás, devolvés o corregís','Desde el despacho.',1],['Se ejecuta o queda listo para una persona','Lo que mueve dinero, cambia precios o escribe en Netegia lo hace siempre una persona. Todo queda en la bitácora.']];
+const APPS=[
+ ['Caja y flujo de fondos','https://matiascentonara.github.io/centopex-situacion/caja/','Arqueos, bancos y cajas, disponibilidades, cashflow del mes, resultados y márgenes, proveedores.','Tesorería · Cobranzas · Costos','Hugo, Ignacio, Julián, Yani, Matías'],
+ ['Logística de entregas','https://matiascentonara.github.io/centopex-situacion/logistica/','Agenda del día, próximos días, ruta por viajes, ventas de Netegia sin agendar.','Coordinador de logística','Hugo y Yani editan; vendedores consultan'],
+ ['Vendedores y comisiones','https://matiascentonara.github.io/centopex-situacion/vendedores/','Ventas por vendedor, objetivos, comisiones y recibos.','Coordinador comercial · RR. HH.','Cada vendedor ve lo suyo; Dirección y Yani ven todo'],
+ ['Compras Centopex','https://matiascentonara.github.io/centopex-situacion/bot/','Ventas para pedir, órdenes de compra, pedidos en curso, cuenta corriente de proveedores.','Comprador · Costos','Matías'],
+ ['Netegia','https://vip.netegia.com.ar/','Facturas, remitos, recibos y saldos oficiales de las dos empresas.','Todos, solo lectura','Administración carga']
+];
+const MARG=[['Margen bruto de Centonara','Resultados de la app de caja (ventas de Netegia menos costo)','Si baja del piso que fijes o cae 3 puntos contra el mes anterior','Diseñado'],['Margen bruto de Centopex','Ídem, separado','Ídem','Diseñado'],['Productos vendidos bajo costo','Ventas de Netegia con su costo','Cada vez que aparece uno','Diseñado'],['Margen de lista contra margen real','Lista de precios, compras e importaciones','Si la diferencia supera el piso','Falta costo real de importación'],['Descuentos fuera de lo habitual por vendedor','Ventas por vendedor (app de vendedores)','Si un vendedor supera el descuento promedio','Diseñado']];
+const LIMITES=['No hace pagos ni transferencias.','No cambia precios.','No escribe en Netegia.','No manda mensajes a clientes ni proveedores.','No contrata servicios.','No sube bases, extractos ni claves a Hostinger, repositorios externos o servicios de IA.'];
+const FASES=[['0 · Hoy','Piloto con datos ficticios, inventario y mapa de áreas','Nada','En marcha'],['1 · Datos reales en Google','Cruce dentro de una unidad compartida propia y un Apps Script propio, Netegia en solo lectura','Nada; solo totales si lo aprobás','Espera tu OK'],['2 · Avisos y tareas programadas','Parte diario de disponibilidad y excepciones, avisos al despacho','Totales y excepciones, sin CUIT ni cuentas','Espera tu OK'],['3 · Oficina en Hostinger','La oficina publicada aparte de Siembra, con sus usuarios','Tareas y estados, nunca bases','Espera tu OK']];
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>(v<0?'− ':'')+'$ '+Math.abs(v).toLocaleString('es-AR');
+let EST={};try{EST=JSON.parse(localStorage.getItem('oo-bandeja')||'{}')}catch(e){}
+const guardar=()=>{try{localStorage.setItem('oo-bandeja',JSON.stringify(EST))}catch(e){}};
+const estado=t=>EST[t.id]||'pend';
+const luz=a=>{if(!a.act&&!TAREAS.some(t=>t.area===a.id))return'';const ts=TAREAS.filter(t=>t.area===a.id&&estado(t)==='pend');return ts.length?(ts.some(t=>!t.vence)?'r':'a'):'g';};
+
+function kpis(){const pend=TAREAS.filter(t=>estado(t)==='pend').length;
+ $('#kpis').innerHTML=[[pend,'Para aprobar en el despacho'],[EXC.length,'Excepciones abiertas en cobranzas'],[AREAS.filter(a=>a.act).length+' de '+AREAS.length,'Áreas activas en el piloto'],[AREAS.length,'Agentes, uno por área']].map(k=>'<div class="kpi"><b>'+esc(k[0])+'</b><span>'+esc(k[1])+'</span></div>').join('');}
+function torre(){$('#tower').innerHTML=AREAS.map(a=>{const l=luz(a);const n=TAREAS.filter(t=>t.area===a.id&&estado(t)==='pend').length;
+ return '<button class="floor" data-a="'+a.id+'"><span class="n">'+a.p+'</span><span><span class="t">'+(l?'<span class="dot '+l+'"></span>':'<span class="dot" style="background:var(--line)"></span>')+esc(a.nom)+'</span><span class="scope'+(a.act?' pilot':'')+'">'+(a.act?'Piloto activo':esc(a.scope))+'</span><br><span class="d">'+esc(a.ag)+' · '+esc(a.resp)+'</span></span><span class="d">'+(n?n+' para aprobar':'')+'</span></button>';}).join('');
+ $$('#tower .floor').forEach(b=>b.onclick=()=>{ir('areas');const c=document.getElementById('area-'+b.dataset.a);if(c)c.scrollIntoView({behavior:'smooth',block:'start'});});}
+let FIL='pend';
+function bandeja(){const ts=TAREAS.filter(t=>estado(t)===FIL);const a=id=>AREAS.find(x=>x.id===id);
+ $('#bandeja').innerHTML=ts.length?ts.map(t=>'<div class="task '+(FIL==='ok'?'ok':FIL==='back'?'back':'')+'"><div class="meta">'+esc(t.cuando)+' · '+esc(a(t.area).nom)+' · '+esc(t.ag)+'</div><div>'+esc(t.txt)+'</div><div class="row">'+(FIL==='pend'?'<button class="b p" data-ok="'+t.id+'">Aprobar</button><button class="b" data-back="'+t.id+'">Devolver</button>':'<button class="b" data-undo="'+t.id+'">Volver a la bandeja</button>')+'</div></div>').join(''):'<p class="note">No hay tareas en esta lista.</p>';
+ $$('[data-ok]').forEach(b=>b.onclick=()=>{EST[b.dataset.ok]='ok';guardar();todo();});
+ $$('[data-back]').forEach(b=>b.onclick=()=>{EST[b.dataset.back]='back';guardar();todo();});
+ $$('[data-undo]').forEach(b=>b.onclick=()=>{delete EST[b.dataset.undo];guardar();todo();});}
+$$('#filtro button').forEach(b=>b.onclick=()=>{FIL=b.dataset.f;$$('#filtro button').forEach(x=>x.setAttribute('aria-pressed',x===b));bandeja();});
+let ALC='todas';
+function cards(){const l=AREAS.filter(a=>ALC==='todas'||(ALC==='activa'?a.act:a.scope===ALC));
+ $('#cards').innerHTML=l.map(a=>'<article class="card" id="area-'+a.id+'"><h3>'+esc(a.nom)+'</h3><div class="who">'+esc(a.ag)+' · responsable: '+esc(a.resp)+'<br>'+esc(a.scope)+(a.sub?' ('+esc(a.sub)+')':'')+(a.act?' · <b style="color:var(--red)">piloto activo</b>':' · diseñada')+'</div><dl><dt>Tareas</dt><dd>'+a.tareas.map(esc).join(' · ')+'</dd><dt>De dónde saca la información</dt><dd>'+esc(a.fuente)+'</dd><dt>Conexión</dt><dd>'+esc(a.con)+'</dd><dt>Qué entrega</dt><dd>'+esc(a.entrega)+'</dd><dt>Aprobación</dt><dd>'+esc(a.regla)+'</dd></dl></article>').join('');}
+$$('#alcance button').forEach(b=>b.onclick=()=>{ALC=b.dataset.s;$$('#alcance button').forEach(x=>x.setAttribute('aria-pressed',x===b));cards();});
+function sala(){const cs=Object.keys(COMITES);$('#comites').innerHTML=cs.map((c,i)=>'<button data-c="'+i+'" aria-pressed="false">'+esc(c)+'</button>').join('');
+ $('#sillas').innerHTML=AREAS.map(a=>'<label><input type="checkbox" id="silla-'+a.id+'" value="'+a.id+'"> '+esc(a.ag)+'</label>').join('');
+ $$('#comites button').forEach(b=>b.onclick=()=>{$$('#comites button').forEach(x=>x.setAttribute('aria-pressed',x===b));const ids=COMITES[cs[+b.dataset.c]];$$('#sillas input').forEach(i=>i.checked=ids.includes(i.value));});
+ $('#tema').value='¿Cómo usamos la disponibilidad de esta semana entre Centonara y Centopex sin mezclar las cuentas?';}
+$('#armar').onclick=()=>{const ids=$$('#sillas input').filter(i=>i.checked).map(i=>i.value);const sel=AREAS.filter(a=>ids.includes(a.id));const tema=$('#tema').value.trim();
+ if(!tema||!sel.length){$('#copiado').textContent='Escribí un tema y elegí al menos un agente.';return;}
+ const t='Reunión de la Oficina Operativa Centonara · Centopex\nTema: '+tema+'\n\nParticipan:\n'+sel.map(a=>'- '+a.ag+' ('+a.nom+'): opina desde '+a.tareas.join(', ').toLowerCase()+'. Regla: '+a.regla+'.').join('\n')+'\n\nReglas de la reunión: Centonara y Centopex se analizan por separado y el consolidado no duplica movimientos entre ellas. Nadie paga, cambia precios, escribe en Netegia ni manda mensajes. Usá solo los datos que te paso.\n\nDevolvé: una conclusión de 3 a 5 líneas, las decisiones que necesitan mi OK, y cada acción con responsable y fecha.';
+ const o=$('#instruccion');o.textContent=t;o.hidden=false;$('#copiado').textContent='';};
+$('#copiar').onclick=async()=>{const t=$('#instruccion').textContent;if(!t){$('#copiado').textContent='Primero armá la instrucción.';return;}try{await navigator.clipboard.writeText(t);$('#copiado').textContent='Copiada.';}catch(e){$('#copiado').textContent='No se pudo copiar: seleccioná el texto y copialo a mano.';}};
+function piloto(){$('#totales tbody').innerHTML=TOT.map(r=>'<tr><td>'+esc(r[0])+'</td><td class="n">'+money(r[1])+'</td><td class="n">'+money(r[2])+'</td><td class="n">'+money(r[1]+r[2])+'</td></tr>').join('');
+ $('#casos tbody').innerHTML=CASOS.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td style="color:var(--green);font-weight:600">'+esc(r[3])+'</td></tr>').join('');
+ $('#excep tbody').innerHTML=EXC.map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2])+'</td><td class="n">'+money(r[3])+'</td><td>'+esc(r[4])+'</td><td>'+esc(r[5])+'</td><td>'+esc(r[6])+'</td></tr>').join('');}
+function apps(){$('#appcards').innerHTML=APPS.map(a=>'<article class="card"><h3>'+esc(a[0])+'</h3><div class="who">Agentes: '+esc(a[3])+'<br>Quién la usa: '+esc(a[4])+'</div><p style="margin:0 0 12px">'+esc(a[2])+'</p><a class="b p" style="display:inline-flex;align-items:center;text-decoration:none" href="'+esc(a[1])+'" target="_blank" rel="noopener">Abrir</a></article>').join('');
+ $('#mtabla tbody').innerHTML=MARG.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('');}
+function como(){$('#pasos').innerHTML=PASOS.map(p=>'<li'+(p[2]?' class="you"':'')+'><div><b>'+esc(p[0])+'</b><br><span class="note">'+esc(p[1])+'</span></div></li>').join('');
+ $('#limites').innerHTML=LIMITES.map(l=>'<li>'+esc(l)+'</li>').join('');
+ $('#fases tbody').innerHTML=FASES.map(f=>'<tr>'+f.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('');}
+function todo(){kpis();torre();bandeja();}
+function ir(v){$$('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));$$('main > section').forEach(s=>s.hidden=s.id!==v);if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);window.scrollTo(0,0);}
+$$('nav.tabs button').forEach(b=>b.onclick=()=>ir(b.dataset.v));
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(document.getElementById(h)&&h!=='')ir(h);});
+todo();cards();sala();piloto();como();apps();
+const h=location.hash.slice(1);ir(['recepcion','despacho','reunion','areas','apps','margenes','piloto','como'].includes(h)?h:'recepcion');
+}
+</script>
+
+</body>
+</html>
