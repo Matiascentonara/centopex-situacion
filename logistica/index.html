@@ -17,7 +17,7 @@ header.top{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff;padd
 header.top h1{font-size:1.25rem;margin:0;flex:1}
 header.top .who{font-size:.85rem;opacity:.9}
 header.top button{background:transparent;color:#fff;border:2px solid #fff;border-radius:10px;padding:4px 12px;font-size:.85rem}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin:12px 0}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:12px}
 .cal .dh{font-weight:800;text-align:center;color:var(--muted);font-size:.85rem}
 .cal .dc{background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px;min-height:110px;cursor:pointer;font-size:.82rem}
@@ -92,7 +92,10 @@ details.reglas dt{font-weight:800;margin-top:8px}
 details.reglas dd{margin:2px 0 0}
 .muted{color:var(--muted)}
 body.ro .acts,body.ro .tabs button[data-t=nueva],body.ro .tabs button[data-t=neteg],body.ro .solo-edit{display:none!important}
-body.ro .tabs{grid-template-columns:1fr 1fr}
+body.ro .tabs{grid-template-columns:repeat(3,1fr)}
+body:not(.ro) .solo-ro{display:none!important}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.seg button{border:2px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px;font-weight:700;min-height:40px}.seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sacts button,.sacts a{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font-weight:700;min-height:40px;color:var(--ink);text-decoration:none;font-size:.95rem}
 .sel{width:30px;height:30px;accent-color:var(--acc);margin-top:8px}
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--ink);color:#fff;padding:10px 16px;display:none;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
 .selbar.on{display:flex}
@@ -142,6 +145,7 @@ body.ro .tabs{grid-template-columns:1fr 1fr}
       <button data-t="cal">📆 Próximos</button>
       <button data-t="nueva">➕ Nueva</button>
       <button data-t="neteg">📥 Ventas a agendar</button>
+      <button data-t="sofi">🚐 Centopex y retiros</button>
     </nav>
 
     <section id="t-dia">
@@ -200,6 +204,13 @@ body.ro .tabs{grid-template-columns:1fr 1fr}
         </div>
         <div class="err full" id="f-err"></div>
       </form>
+    </section>
+
+    <section id="t-sofi" hidden>
+      <div class="seg" id="s-seg"><button data-e="Centopex" class="on">Centopex</button><button data-e="Centonara">Centonara</button><button data-e="Todas">Todas</button></div>
+      <button class="btn" id="s-pedir" type="button">➕ Pedir un envío o retiro</button>
+      <p class="solo-ro" style="color:var(--muted);margin:6px 2px">Tu pedido queda "A confirmar" hasta que lo confirme quien coordina los envíos.</p>
+      <div id="s-cont"></div>
     </section>
 
     <section id="t-neteg" hidden>
@@ -268,7 +279,7 @@ $('b-act').onclick=async()=>{toast('Actualizando…');try{D=await api('logDatos'
 
 /* ---------- pestañas ---------- */
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
-function tab(t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['dia','cal','nueva','neteg'].forEach(k=>$('t-'+k).hidden=k!==t);window.scrollTo(0,0);if(t==='neteg')cargarSug();if(t==='cal')pintarCal();if(t==='nueva'&&!$('f-ent').eid.value&&!$('f-ent')._pref)limpiarForm();$('f-ent')._pref=false;}
+function tab(t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['dia','cal','nueva','neteg','sofi'].forEach(k=>$('t-'+k).hidden=k!==t);window.scrollTo(0,0);if(t==='neteg')cargarSug();if(t==='sofi')pintarSofi();if(t==='cal')pintarCal();if(t==='nueva'&&!$('f-ent').eid.value&&!$('f-ent')._pref)limpiarForm();$('f-ent')._pref=false;}
 
 /* ---------- día ---------- */
 $('c-prev').onclick=()=>{CAL0=sumar(CAL0||lunes(hoyIso()),-14);pintarCal();};$('c-next').onclick=()=>{CAL0=sumar(CAL0||lunes(hoyIso()),14);pintarCal();};$('c-hoy').onclick=()=>{CAL0=lunes(hoyIso());pintarCal();};
@@ -385,7 +396,7 @@ function mandarRuta(g){
 /* ---------- ruta automática ---------- */
 const ZGEO=[['villa soldati',-34.66,-58.44],['caba',-34.60,-58.43],['capital',-34.60,-58.43],['palermo',-34.58,-58.42],['belgrano',-34.56,-58.46],['nunez',-34.54,-58.46],['vicente lopez',-34.53,-58.47],['olivos',-34.51,-58.49],['florida',-34.53,-58.49],['martinez',-34.49,-58.50],['acassuso',-34.48,-58.51],['san isidro',-34.47,-58.53],['beccar',-34.46,-58.53],['boating',-34.46,-58.52],['victoria',-34.45,-58.55],['san fernando',-34.44,-58.56],['don torcuato',-34.49,-58.62],['boulogne',-34.50,-58.57],['pacheco',-34.45,-58.65],['talar',-34.47,-58.65],['tigre',-34.42,-58.58],['nordelta',-34.40,-58.64],['yacht',-34.40,-58.63],['puentes',-34.40,-58.64],['albanueva',-34.42,-58.62],['rincon de milberg',-34.41,-58.60],['villanueva',-34.39,-58.67],['el encuentro',-34.42,-58.70],['newman',-34.41,-58.68],['benavidez',-34.41,-58.69],['santa barbara',-34.39,-58.69],['garin',-34.42,-58.76],['maschwitz',-34.38,-58.74],['puertos',-34.36,-58.73],['nautico escobar',-34.36,-58.76],['escobar',-34.35,-58.79],['loma verde',-34.33,-58.87],['matheu',-34.38,-58.84],['del viso',-34.44,-58.80],['highland',-34.43,-58.83],['pilar',-34.46,-58.91],['mayling',-34.43,-58.93],['manzanares',-34.45,-59.00],['fatima',-34.43,-58.99],['cardales',-34.31,-59.03],['capilla del senor',-34.29,-59.10],['campana',-34.16,-58.96],['zarate',-34.10,-59.03],['jose c paz',-34.52,-58.75],['san miguel',-34.54,-58.71],['moreno',-34.65,-58.79],['hurlingham',-34.59,-58.64],['ituzaingo',-34.66,-58.67],['quilmes',-34.72,-58.25],['hudson',-34.79,-58.15],['berazategui',-34.76,-58.21],['canning',-34.87,-58.51],['la plata',-34.92,-57.95]];
 const BASE=[-34.41,-58.69]; // Benavídez
-const CAP={grua:10000,volcador:15000,camion:15000,ariel:4500,utilitario:1000,flete:1000};
+const CAP={grua:10000,volcador:15000,camion:15000,ariel:4500,utilitario:1000,camioneta:800,flete:1000};
 const BALANZA=4000;
 function sinAc(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();}
 function geo(e){const t=sinAc(e.barrio)+' | '+sinAc(e.zona)+' | '+sinAc(e.direccion);for(const z of ZGEO)if(t.includes(z[0]))return [z[1],z[2]];return null;}
@@ -504,7 +515,7 @@ $('d-rbtn').onclick=()=>{const b=$('d-ruta');b.hidden=!b.hidden;$('d-rbtn').clas
 
 /* ---------- formulario ---------- */
 function opciones(sel,arr,vacio){sel.innerHTML=(vacio?'<option value=""></option>':'')+arr.map(x=>'<option>'+esc(x)+'</option>').join('');}
-function llenarListas(){const f=$('f-ent'),L=D.listas||{};opciones(f.vehiculo,L.vehiculos||['Grúa','Volcador'],true);opciones(f.vendedor,L.vendedores||[],true);opciones(f.chofer,L.choferes||[],true);opciones(f.estado,L.estados||['Pendiente'],false);}
+function llenarListas(){const f=$('f-ent'),L=D.listas||{};opciones(f.vehiculo,[...new Set((L.vehiculos||['Grúa','Volcador']).concat(['Camioneta Sofi','Flete tercero']))],true);opciones(f.vendedor,L.vendedores||[],true);opciones(f.chofer,L.choferes||[],true);opciones(f.estado,[...new Set((L.estados||['Pendiente']).concat(['A confirmar']))],false);}
 function asegurar(sel,v){if(v&&![...sel.options].some(o=>o.value===v)){const o=new Option(v,v);sel.add(o);}sel.value=v||'';}
 function limpiarForm(){const f=$('f-ent');f.reset();f.eid.value='';f.docid.value='';f.fecha.value=DIA;f.estado.value='Pendiente';$('n-tit').textContent='Nueva entrega';$('f-err').textContent='';}
 function nuevaPara(){limpiarForm();$('f-ent')._pref=true;tab('nueva');}
@@ -512,7 +523,35 @@ function editar(e){const f=$('f-ent');limpiarForm();$('n-tit').textContent='Edit
 function prellenar(s){const f=$('f-ent');limpiarForm();f.fecha.value=s.fechaSug&&s.fechaSug>=hoyIso()?s.fechaSug:hoyIso(1);f.material.value=s.material||'';f.cliente.value=s.cliente||'';f.telefono.value=s.telefono||'';f.direccion.value=s.direccion||'';f.comprobante.value=s.comprobante||'';f.docid.value=s.id||'';f.barrio.value=s.barrio||'';f.lote.value=s.lote||'';if(s.barrio)asegurar(f.privado,'Sí');asegurar(f.empresa,s.empresa);asegurar(f.vehiculo,s.vehiculo||'');const v=(D.listas.vendedores||[]).find(x=>x.split(' ')[0]===String(s.vendedor||'').split(' ')[0]);asegurar(f.vendedor,v||s.vendedor||'');f.obs.value=(s.cobrado>=0.999?'':'⚠ SIN COBRAR. ')+(s.obs||'').replace(/\s+/g,' ').trim();$('n-tit').textContent='Agendar venta '+(s.comprobante||'');f._pref=true;tab('nueva');}
 $('n-cancel').onclick=()=>{limpiarForm();tab('dia');};
 $('f-ent').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,it={};['fecha','vehiculo','barrio','lote','zona','direccion','material','cantidad','orden','cliente','telefono','vendedor','chofer','estado','llamado','comprobante','empresa','obs','privado','barriook','docid'].forEach(k=>{it[k]=f[k].value.trim();});it.id=f.eid.value;if(!it.id)delete it.id;else{const prev=buscar(it.id);if(prev&&prev.fecha!==it.fecha)it.reprogramar=true;}
-  $('f-err').textContent='';const ok=await guardar([it],it.id?'Cambios guardados ✔':'Entrega cargada ✔');if(ok){DIA=it.fecha;SUG=null;limpiarForm();tab('dia');pintar();}};
+  $('f-err').textContent='';const ret=f._retiro;f._retiro=null;
+  if(D.soloLectura){try{toast('Enviando pedido…');D=await api('logPedido',{item:it});llenarListas();toast('Pedido enviado ✔ Queda a confirmar');limpiarForm();tab('sofi');}catch(e){$('f-err').textContent=msgErr(e);}return;}
+  const ok=await guardar([it],it.id?'Cambios guardados ✔':'Entrega cargada ✔');if(ok){if(ret){try{await api('logRetiroEstado',{fila:ret,estado:'Agendado',fecha:it.fecha});}catch(e){}}DIA=it.fecha;SUG=null;limpiarForm();tab(ret?'sofi':'dia');if(!ret)pintar();}};
+/* ---------- Centopex y retiros (Sofi) ---------- */
+let SEMP='Centopex';
+document.querySelectorAll('#s-seg button').forEach(b=>b.onclick=()=>{SEMP=b.dataset.e;document.querySelectorAll('#s-seg button').forEach(x=>x.classList.toggle('on',x===b));pintarSofi();});
+$('s-pedir').onclick=()=>{limpiarForm();const f=$('f-ent');if(SEMP!=='Todas')asegurar(f.empresa,SEMP);if(SEMP==='Centopex')asegurar(f.vehiculo,'Camioneta Sofi');if(D.soloLectura){asegurar(f.estado,'A confirmar');$('n-tit').textContent='Pedir un envío';}f._pref=true;tab('nueva');};
+function sOk(e){return SEMP==='Todas'||(e.empresa||'')===SEMP||(SEMP==='Centopex'&&!e.empresa&&/sofi|camioneta/i.test(e.vehiculo||''));}
+function sFila(e,conf){return '<div class="it" style="border-left-color:'+vcol(e.vehiculo)+'"><b>'+esc(corto(e.fecha))+' · '+esc(lugar(e)||e.cliente||'')+'</b><br>'+esc([e.material,e.cantidad].filter(Boolean).join(' '))+' · '+esc(e.cliente||'')+(e.vehiculo?' · '+esc(e.vehiculo):'')+(e.vendedor?' · '+esc(e.vendedor):'')+(e.obs?'<br><small>'+esc(e.obs)+'</small>':'')+
+ '<div class="sacts solo-edit">'+(conf?'<button data-sc="'+esc(e.id)+'">✔ Confirmar</button>':'')+'<button data-se="'+esc(e.id)+'">✏️ Editar</button></div></div>';}
+async function pintarSofi(){
+  const box=$('s-cont'),h=hoyIso(),h7=hoyIso(7);
+  const conf=D.entregas.filter(e=>/a confirmar/i.test(e.estado||'')&&sOk(e));
+  const prox=D.entregas.filter(e=>e.fecha>=h&&e.fecha<=h7&&sOk(e)&&!/cancelad|a confirmar/i.test(e.estado||'')).sort((a,b)=>a.fecha.localeCompare(b.fecha)||String(a.vehiculo).localeCompare(String(b.vehiculo))||(Number(a.orden)||99)-(Number(b.orden)||99));
+  box.innerHTML='<div class="card"><h3>Pedidos a confirmar ('+conf.length+')</h3>'+(conf.length?conf.map(e=>sFila(e,true)).join(''):'<p style="color:var(--muted)">No hay pedidos nuevos.</p>')+'</div>'+
+   '<div class="card"><h3>Retiros a proveedores</h3><div id="s-ret" style="color:var(--muted)">Buscando…</div></div>'+
+   '<div class="card"><h3>Próximos 7 días ('+prox.length+')</h3>'+(prox.length?prox.map(e=>sFila(e,false)).join(''):'<p style="color:var(--muted)">Nada agendado.</p>')+'</div>';
+  box.querySelectorAll('[data-sc]').forEach(b=>b.onclick=async()=>{await guardar([{id:b.dataset.sc,estado:'Pendiente'}],'Confirmado ✔');pintarSofi();});
+  box.querySelectorAll('[data-se]').forEach(b=>b.onclick=()=>{const e=buscar(b.dataset.se);if(e)editar(e);});
+  let R=[];try{R=(await api('logRetiros')).retiros||[];}catch(e){$('s-ret').textContent=D.soloLectura?'Los retiros los ve quien coordina los envíos.':msgErr(e);return;}
+  R=R.filter(x=>SEMP==='Todas'||x.empresa===SEMP);
+  const el=$('s-ret');if(!el)return;
+  el.style.color='';el.innerHTML=R.length?R.map(x=>'<div class="it" style="border-left-color:#13806f"><b>'+esc(x.proveedor)+'</b> · '+esc(x.empresa)+(x.factura?' · '+esc(x.factura):'')+(x.total?' · $ '+esc(Math.round(Number(x.total)||0).toLocaleString('es-AR')):'')+'<br><small>Recibida '+esc(corto(x.recibida))+' · '+esc(x.estado||'A coordinar')+(x.fecha?' para el '+esc(corto(x.fecha)):'')+'</small>'+
+    '<div class="sacts">'+(x.link?'<a href="'+esc(x.link)+'" target="_blank" rel="noopener">📄 Factura</a>':'')+'<span class="sacts solo-edit" style="margin:0"><button data-ra="'+x.fila+'">🚐 Agendar retiro</button><button data-rh="'+x.fila+'">✔ Ya se retiró</button><button data-rn="'+x.fila+'">No hay que retirar</button></span></div></div>').join(''):'<p style="color:var(--muted)">No hay retiros pendientes.</p>';
+  el.querySelectorAll('[data-ra]').forEach(b=>b.onclick=()=>{const x=R.find(y=>String(y.fila)===b.dataset.ra);if(!x)return;limpiarForm();const f=$('f-ent');f.fecha.value=hoyIso(1);f.cliente.value='RETIRO · '+x.proveedor;f.material.value='Retiro de mercadería'+(x.factura?' · '+x.factura:'');asegurar(f.empresa,x.empresa);asegurar(f.vehiculo,x.empresa==='Centopex'?'Camioneta Sofi':'');f.obs.value=x.link?'Factura: '+x.link:'';$('n-tit').textContent='Agendar retiro a proveedor';f._retiro=x.fila;f._pref=true;tab('nueva');});
+  const est=async(fila,estado,msg)=>{toast('Guardando…');try{await api('logRetiroEstado',{fila,estado});toast(msg);pintarSofi();}catch(e){toast(msgErr(e));}};
+  el.querySelectorAll('[data-rh]').forEach(b=>b.onclick=()=>est(b.dataset.rh,'Retirado','Marcado como retirado ✔'));
+  el.querySelectorAll('[data-rn]').forEach(b=>b.onclick=()=>est(b.dataset.rn,'No corresponde','Listo ✔'));
+}
 
 /* ---------- ventas a agendar ---------- */
 async function cargarSug(){
