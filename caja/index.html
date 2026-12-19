@@ -1939,6 +1939,17 @@ if(S.clave){$('l-nombre').value=S.usuario||'';api('datos').then(enter).catch(e=>
 })();
 
 </script>
+<style>.rojo-neg{color:#c23a3a!important}</style>
+<script>
+/* Importes negativos en rojo en todas las solapas */
+(function(){
+  var RX=/^\s*(?:[\u2212-]\s*(?:US\$|U\$S|\$)?|(?:US\$|U\$S|\$)\s*[\u2212-])\s*\d[\d.,]*(?:\s*M)?\s*%?\s*$/;
+  function mark(){var els=document.body.querySelectorAll('td,th,b,span,div,a,strong,dd,p,li,i,em');for(var k=0;k<els.length;k++){var e=els[k];if(e.childElementCount)continue;if(e.closest('[id^="er-"]'))continue;var t=e.textContent||'';var n=t.length<40&&RX.test(t);if(n!==e.classList.contains('rojo-neg'))e.classList.toggle('rojo-neg',n);}}
+  var p=false;function run(){p=false;try{mark();}catch(e){}}
+  new MutationObserver(function(){if(!p){p=true;requestAnimationFrame(run);}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+  run();
+})();
+</script>
 </body>
 </html>
 
