@@ -209,13 +209,17 @@ body:not(.ro) .solo-ro{display:none!important}
     <section id="t-sofi" hidden>
       <div class="seg" id="s-seg"><button data-e="Centopex" class="on">Centopex</button><button data-e="Centonara">Centonara</button><button data-e="Todas">Todas</button></div>
       <button class="btn" id="s-pedir" type="button">➕ Pedir un envío o retiro</button>
+      <button class="btn solo-edit" id="s-ventas" type="button">📥 Ventas pendientes de entrega</button>
       <p class="solo-ro" style="color:var(--muted);margin:6px 2px">Tu pedido queda "A confirmar" hasta que lo confirme quien coordina los envíos.</p>
       <div id="s-cont"></div>
     </section>
 
     <section id="t-neteg" hidden>
       <h2>Ventas por entregar (sin remitir)</h2>
-      <p class="muted">Ventas de los últimos 20 días que tienen mercadería <b>sin remitir</b> en Netegia y todavía no están en la planilla. Primero las que tienen flete. Tocá <b>Agendar</b>: se completan solos el cliente, el material, la dirección, el barrio y el lote. Los links abren Netegia (tiene que estar abierta la empresa que corresponde).</p>
+      <p class="muted">Ventas con mercadería <b>pendiente de entrega en Netegia</b> (todavía reservada, sin remito). Primero las que no están en la agenda, de la más nueva a la más vieja. Tocá <b>Agendar</b>: se completan solos el cliente, el material y la dirección. Los links abren Netegia (tiene que estar abierta la empresa que corresponde).</p>
+      <div class="seg" id="v-seg"><button data-e="Centopex" class="on">Centopex</button><button data-e="Centonara">Centonara</button><button data-e="Todas">Todas</button></div>
+      <div class="seg" id="v-per"><button data-d="30" class="on">Últimos 30 días</button><button data-d="90">90 días</button><button data-d="0">Todas</button></div>
+      <div id="s-cnt" class="muted"></div>
       <div id="s-list"><div class="empty">Cargando…</div></div>
     </section>
 
@@ -530,6 +534,7 @@ $('f-ent').onsubmit=async ev=>{ev.preventDefault();const f=ev.target,it={};['fec
 let SEMP='Centopex';
 document.querySelectorAll('#s-seg button').forEach(b=>b.onclick=()=>{SEMP=b.dataset.e;document.querySelectorAll('#s-seg button').forEach(x=>x.classList.toggle('on',x===b));pintarSofi();});
 $('s-pedir').onclick=()=>{limpiarForm();const f=$('f-ent');if(SEMP!=='Todas')asegurar(f.empresa,SEMP);if(SEMP==='Centopex')asegurar(f.vehiculo,'Camioneta Sofi');if(D.soloLectura){asegurar(f.estado,'A confirmar');$('n-tit').textContent='Pedir un envío';}f._pref=true;tab('nueva');};
+$('s-ventas').onclick=()=>{if(VEMP!==SEMP){VEMP=SEMP;SUG=null;document.querySelectorAll('#v-seg button').forEach(x=>x.classList.toggle('on',x.dataset.e===VEMP));}tab('neteg');};
 function sOk(e){return SEMP==='Todas'||(e.empresa||'')===SEMP||(SEMP==='Centopex'&&!e.empresa&&/sofi|camioneta/i.test(e.vehiculo||''));}
 function sFila(e,conf){return '<div class="it" style="border-left-color:'+vcol(e.vehiculo)+'"><b>'+esc(corto(e.fecha))+' · '+esc(lugar(e)||e.cliente||'')+'</b><br>'+esc([e.material,e.cantidad].filter(Boolean).join(' '))+' · '+esc(e.cliente||'')+(e.vehiculo?' · '+esc(e.vehiculo):'')+(e.vendedor?' · '+esc(e.vendedor):'')+(e.obs?'<br><small>'+esc(e.obs)+'</small>':'')+
  '<div class="sacts solo-edit">'+(conf?'<button data-sc="'+esc(e.id)+'">✔ Confirmar</button>':'')+'<button data-se="'+esc(e.id)+'">✏️ Editar</button></div></div>';}
@@ -554,21 +559,26 @@ async function pintarSofi(){
 }
 
 /* ---------- ventas a agendar ---------- */
+let VEMP='Centopex',VDIAS=30;const SUGC={};
+document.querySelectorAll('#v-seg button').forEach(b=>b.onclick=()=>{VEMP=b.dataset.e;document.querySelectorAll('#v-seg button').forEach(x=>x.classList.toggle('on',x===b));SUG=null;cargarSug();});
+document.querySelectorAll('#v-per button').forEach(b=>b.onclick=()=>{VDIAS=Number(b.dataset.d);document.querySelectorAll('#v-per button').forEach(x=>x.classList.toggle('on',x===b));SUG=null;cargarSug();});
 async function cargarSug(){
-  const box=$('s-list');if(SUG){pintarSug();return;}
-  box.innerHTML='<div class="empty">Buscando ventas en Netegia… (puede tardar hasta un minuto)</div>';
-  try{SUG=(await api('logSugeridas',{dias:20})).sugeridas||[];pintarSug();}catch(e){box.innerHTML='<div class="empty">'+esc(msgErr(e))+'</div>';}
+  const box=$('s-list'),k=VEMP+'|'+VDIAS;if(SUG){pintarSug();return;}
+  if(SUGC[k]&&Date.now()-SUGC[k].t<300000){SUG=SUGC[k].l;pintarSug();return;}
+  box.innerHTML='<div class="empty">Buscando ventas de '+esc(VEMP==='Todas'?'las dos empresas':VEMP)+' en Netegia… (puede tardar hasta un minuto)</div>';$('s-cnt').textContent='';
+  try{SUG=(await api('logPendientes',{empresa:VEMP,dias:VDIAS})).pendientes||[];SUGC[k]={t:Date.now(),l:SUG};pintarSug();}catch(e){box.innerHTML='<div class="empty">'+esc(msgErr(e))+'</div>';}
 }
 function pintarSug(){
   const box=$('s-list');
+  const sinAg=SUG.filter(s=>!s.agendada).length;$('s-cnt').textContent=SUG.length+' venta(s) pendientes de entrega · '+sinAg+' sin agendar'+(SUG.length-sinAg?' · '+(SUG.length-sinAg)+' ya agendadas (al final)':'');
   if(!SUG.length){box.innerHTML='<div class="empty">No hay ventas pendientes de entregar. 👍</div>';return;}
   box.innerHTML=SUG.map((s,i)=>'<div class="card"><div class="where">'+esc(s.cliente)+'</div><div class="what">'+esc(s.material||'')+'</div>'+
-    '<div class="meta">'+esc(s.empresa)+' · '+esc(s.comprobante)+' del '+esc(corto(s.fecha))+' · Vendedor: '+esc(s.vendedor||'')+' · '+(s.vehiculo?'Flete: '+esc(s.vehiculo)+' · ':'')+'<span class="chip '+(s.cobrado>=0.999?'cob">COBRADA':'nocob">SIN COBRAR')+'</span></div>'+
+    '<div class="meta">'+esc(s.empresa)+' · '+esc(s.comprobante)+' del '+esc(corto(s.fecha))+' · Vendedor: '+esc(s.vendedor||'')+' · '+(s.vehiculo?'Flete: '+esc(s.vehiculo)+' · ':'')+'<span class="chip '+(s.cobrado>=0.999?'cob">COBRADA':'nocob">SIN COBRAR')+'</span>'+(s.agendada?' <span class="chip Pendiente">📅 Agendada '+esc(s.agendada)+'</span>':'')+'</div>'+
     (s.conFlete?'':'<div class="meta"><span class="chip Pendiente">Sin flete facturado — ¿retira el cliente?</span></div>')+
     ((s.pendiente||[]).length?'<div class="note">📦 Falta remitir: '+s.pendiente.map(p=>esc(p.art)+' <b>'+p.falta+'</b>'+(p.falta<p.total?' de '+p.total:'')).join(' · ')+'</div>':'')+
     (s.barrio||s.lote?'<div class="meta">🏘 '+esc(s.barrio||'')+(s.lote?' · lote '+esc(s.lote):'')+'</div>':'')+(s.direccion?'<div class="meta">📍 '+esc(s.direccion)+'</div>':'')+(s.telefono?'<div class="meta">📞 '+esc(s.telefono)+'</div>':'')+(s.obs?'<div class="note">'+esc(s.obs)+'</div>':'')+
     '<div class="links"><a target="_blank" rel="noopener" href="'+esc(s.link||docLink(s.id))+'">📄 Ver factura en Netegia</a><a target="_blank" rel="noopener" href="https://vip.netegia.com.ar/gestion/app/remito">🧾 Hacer remito en Netegia</a></div>'+
-    '<div class="acts"><button class="btn pri" data-s="'+i+'">➕ Agendar</button></div></div>').join('');
+    '<div class="acts">'+(s.agendada?'':'<button class="btn pri" data-s="'+i+'">➕ Agendar</button>')+'</div></div>').join('');
   box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>prellenar(SUG[Number(b.dataset.s)]));
 }
 
