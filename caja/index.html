@@ -1104,19 +1104,49 @@ $('disp-emp').addEventListener('change',()=>{if(seleccionarEmpresa($('disp-emp')
     const c=cs.find(x=>x.key===SEL);if(!c){SEL='';return pintar();}
     const mv=(BK.movs||[]).filter(m=>(m.tipo==='CAJA'?'C:'+m.cuenta:'B:'+base(m.cuenta))===SEL).sort((a,b)=>a.fecha<b.fecha?1:-1).slice(0,80);
     $('bk-det').innerHTML='<h3 style="margin:.4rem 0">'+(c.tipo==='C'?'Caja · ':'Banco · ')+h(c.cuenta)+(soloLect()?' <span class="sub">(solo lectura)</span>':'')+'</h3><div style="display:'+(soloLect()?'none':'flex')+';gap:.5rem;flex-wrap:wrap;align-items:flex-end">'
-     +'<label class="f">Tipo<select id="bk-tipo"><option value="EGRESO">Egreso (sale)</option><option value="INGRESO">Ingreso (entra)</option><option value="PASE">Pase a otra caja o banco</option></select></label>'
+     +'<label class="f">Tipo<select id="bk-tipo"><option value="EGRESO">Egreso (sale)</option><option value="INGRESO">Ingreso (entra)</option><option value="PASE">Pase a otra caja o banco</option><option value="CAMBIO">Cambio de dólares a pesos</option></select></label>'
      +'<label class="f" id="bk-l-dest" hidden>Hacia<select id="bk-dest"><option value="">Elegí…</option>'+destOpts()+'</select></label>'
+     +'<label class="f" id="bk-l-tc" hidden>Tipo de cambio<input id="bk-tc" inputmode="decimal" placeholder="Ej.: 1450" style="width:7rem"></label>'
+     +'<label class="f" id="bk-l-cemp" hidden>Empresa destino<select id="bk-cemp"><option value="Centopex">Centopex</option><option value="Centonara">Centonara</option></select></label>'
+     +'<label class="f" id="bk-l-cdst" hidden>Entran los pesos en<select id="bk-cdst"><option value="">Elegí…</option></select></label>'
      +'<label class="f">Moneda<select id="bk-mon"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>'
      +'<label class="f">Monto<input id="bk-monto" inputmode="decimal" placeholder="0" style="width:9rem"></label>'
      +'<label class="f">Cuenta de gasto<select id="bk-g"><option value="">—</option>'+((RB&&RB.gastos)||[]).map(x=>'<option value="'+x.id+'">'+h(x.nombre)+'</option>').join('')+'</select></label>'
      +'<label class="f" style="flex:1;min-width:12rem">Detalle<input id="bk-txt" placeholder="Ej.: pago a proveedor, flete, comisión, retiro…" style="width:100%"></label>'
-     +'<button type="button" class="primary" id="bk-ok">Registrar en Netegia</button></div><p class="sub" id="bk-st2" style="margin:.4rem 0"></p>'
+     +'<button type="button" class="primary" id="bk-ok">Registrar en Netegia</button></div><p class="sub" id="bk-cprev" style="margin:.3rem 0;font-weight:600"></p><p class="sub" id="bk-st2" style="margin:.4rem 0"></p>'
      +'<div style="overflow:auto"><table class="tbl"><thead><tr><th>Fecha</th><th>Concepto</th><th>Detalle</th><th>Mon.</th><th style="text-align:right">Entra</th><th style="text-align:right">Sale</th></tr></thead><tbody>'
      +(mv.map(m=>'<tr><td>'+h(String(m.fecha).slice(0,10))+'</td><td>'+h(m.concepto)+'</td><td>'+h((m.obs||m.doc).replace(/\s*\[ref:[^\]]*\]/,''))+'</td><td>'+m.moneda+'</td><td style="text-align:right">'+(m.monto>0?(m.moneda==='USD'?fmtU(m.monto):fmt(m.monto)):'')+'</td><td style="text-align:right">'+(m.monto<0?(m.moneda==='USD'?fmtU(-m.monto):fmt(-m.monto)):'')+'</td></tr>').join('')||'<tr><td colspan="6">Sin movimientos en los últimos 30 días.</td></tr>')+'</tbody></table></div>';}
+  async function cambioOpts(){const s=$('bk-cdst');if(!s)return;const emp=$('bk-cemp').value;const cur=(BK&&BK.empresa)||empB();s.innerHTML='<option value="">Cargando…</option>';
+    try{const ref=emp===cur?RB:(((await api('refNetegia',{empresa:emp}))||{}).ref||{});
+      s.innerHTML='<option value="">Elegí…</option>'+((ref&&ref.cajas)||[]).map(c=>'<option value="CAJA:'+c.id+'">Caja · '+h(c.nombre)+'</option>').join('')+((ref&&ref.bancos)||[]).filter(b=>!b.usd).map(b=>'<option value="BANCO:'+b.id+'">Banco · '+h(b.nombre)+'</option>').join('');}
+    catch(x){s.innerHTML='<option value="">No pude traer las cuentas de '+h(emp)+'</option>';}}
+  function cambioPrev(){const p=$('bk-cprev');if(!p)return;const tp=$('bk-tipo');if(!tp||tp.value!=='CAMBIO'){p.textContent='';return;}const m=num(($('bk-monto')||{}).value),t=num(($('bk-tc')||{}).value);p.textContent=(m>0&&t>0)?(fmtU(m)+' × '+t+' = '+fmt(Math.round(m*t*100)/100)+' en pesos'):'Poné el monto en dólares y el tipo de cambio.';}
+  async function bkCambio(b,monto,det){const st=$('bk-st2');const tc=num($('bk-tc').value);if(!(tc>0)){st.textContent='Poné el tipo de cambio.';return;}
+    const esCaja=SEL.startsWith('C:'),nom=SEL.slice(2),empO=(BK&&BK.empresa)||empB();
+    const cta=esCaja?(RB.cajas||[]).find(x=>x.nombre===nom):(RB.bancos||[]).find(x=>base(x.nombre)===nom&&x.usd);
+    if(!cta){st.textContent=esCaja?'No encontré la caja en Netegia.':'Este banco no tiene cuenta en dólares en Netegia.';return;}
+    const v=($('bk-cdst').value||'').split(':');if(!v[1]){st.textContent='Elegí dónde entran los pesos.';return;}
+    const empD=$('bk-cemp').value,dTipo=v[0],dId=+v[1],dNom=$('bk-cdst').selectedOptions[0].text;
+    if(empD===empO&&dTipo===(esCaja?'CAJA':'BANCO')&&dId===cta.id){st.textContent='Los pesos no pueden entrar en la misma cuenta de la que salen los dólares.';return;}
+    const pesos=Math.round(monto*tc*100)/100;const c=cuentas().find(x=>x.key===SEL);
+    if(c&&c.USD!=null&&monto>c.USD+0.001&&!confirm((esCaja?'La caja':'La cuenta')+' tiene '+fmtU(c.USD)+' y querés cambiar '+fmtU(monto)+'. ¿Seguís igual?'))return;
+    if(!confirm('Cambio de '+fmtU(monto)+' a $ '+tc+' = '+fmt(pesos)+'\nSalen los dólares de: '+(esCaja?'Caja ':'')+cta.nombre+' ('+empO+')\nEntran los pesos en: '+dNom+' ('+empD+')'+(det?'\nDetalle: '+det:'')+'\n\n¿Lo cargo en Netegia?'))return;
+    b.disabled=true;st.textContent='Cargando en Netegia…';
+    const k='cx-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),quien=(S&&S.usuario)||'',f=today()+'T'+new Date().toTimeString().slice(0,8);
+    const txt='Cambio US$ '+monto+' a TC '+tc+' = $ '+pesos.toFixed(2);
+    const o={clave:k+'-o',mov:'EGRESO',tipo:esCaja?'CAJA':'BANCO',cuentaId:cta.id,cuentaGastoId:null,monto,moneda:'USD',fecha:f,obs:txt+' → '+dNom+(empD!==empO?' ('+empD+')':'')+(det?' · '+det:'')+' · '+quien};
+    const d={clave:k+'-d',mov:'INGRESO',tipo:dTipo,cuentaId:dId,cuentaGastoId:null,monto:pesos,moneda:'ARS',fecha:f,obs:txt+' desde '+(esCaja?'Caja ':'')+cta.nombre+(empD!==empO?' ('+empO+')':'')+(det?' · '+det:'')+' · '+quien};
+    const chk=j=>{const er=((j&&j.res)||[]).filter(x=>!x.ok);if(!((j&&j.res)||[]).length||er.length)throw new Error(er.map(x=>x.error||('HTTP '+x.code)).join(' · ')||'sin respuesta');};
+    try{if(empD===empO){chk(await api('egresosNetegia',{empresa:empO,items:[o,d]}));}
+      else{chk(await api('egresosNetegia',{empresa:empO,items:[o]}));
+        try{chk(await api('egresosNetegia',{empresa:empD,items:[d]}));}catch(x){throw new Error('salieron los dólares de '+cta.nombre+' ('+empO+') pero no entraron los pesos en '+dNom+' ('+empD+'): '+(x&&x.message?x.message:x)+'. Cargá ese ingreso a mano o avisá.');}}
+      st.textContent='✓ Cambio cargado en Netegia: '+fmtU(monto)+' → '+fmt(pesos)+'.';await cargar();}
+    catch(x){st.textContent='Error: '+(x&&x.message?x.message:errMsg(x));}finally{b.disabled=false;}}
   document.addEventListener('click',async e=>{const t=e.target.closest('[data-bk]');if(t){SEL=t.dataset.bk;pintar();return;}
     if(!e.target.closest('#bk-ok'))return;const b=e.target.closest('#bk-ok');
     const tipo=$('bk-tipo').value,mon=$('bk-mon').value,monto=num($('bk-monto').value),det=$('bk-txt').value.trim();
     if(!(monto>0)){$('bk-st2').textContent='Poné un monto.';return;}
+    if(tipo==='CAMBIO'){await bkCambio(b,monto,det);return;}
     const esCaja=SEL.startsWith('C:'),nom=SEL.slice(2);let cta;
     if(esCaja)cta=(RB.cajas||[]).find(x=>x.nombre===nom);else cta=(RB.bancos||[]).find(x=>base(x.nombre)===nom&&!!x.usd===(mon==='USD'));
     if(!cta){$('bk-st2').textContent=esCaja?'No encontré la caja en Netegia.':'Este banco no tiene cuenta en '+(mon==='USD'?'dólares':'pesos')+' en Netegia.';return;}
@@ -1130,7 +1160,9 @@ $('disp-emp').addEventListener('change',()=>{if(seleccionarEmpresa($('disp-emp')
       const j=await api('egresosNetegia',{empresa:(BK&&BK.empresa)||empB(),items:dst?[{clave:k+'-o',mov:'EGRESO',tipo:esCaja?'CAJA':'BANCO',cuentaId:cta.id,cuentaGastoId:null,monto,moneda:mon,fecha:today()+'T'+new Date().toTimeString().slice(0,8),obs:'Pase a '+dst.nombre+(det?' · '+det:'')+' · '+quien},{clave:k+'-d',mov:'INGRESO',tipo:dst.tipo,cuentaId:dst.id,cuentaGastoId:null,monto,moneda:mon,fecha:today()+'T'+new Date().toTimeString().slice(0,8),obs:'Pase desde '+(esCaja?'Caja · ':'Banco · ')+cta.nombre+(det?' · '+det:'')+' · '+quien}]:[{clave:k,mov:tipo,tipo:esCaja?'CAJA':'BANCO',cuentaId:cta.id,cuentaGastoId:$('bk-g').value?+$('bk-g').value:null,monto,moneda:mon,fecha:today()+'T'+new Date().toTimeString().slice(0,8),obs:(det||((tipo==='EGRESO'?'Egreso':'Ingreso')+(esCaja?' de caja':' de banco')))+' · '+quien}]});
       const er=(j.res||[]).filter(x=>!x.ok);if(!(j.res||[]).length||er.length)throw new Error(er.map(x=>x.error||('HTTP '+x.code)).join(' · ')+((j.res||[]).length>er.length?' (se cargó una parte: revisá en Netegia)':''));$('bk-st2').textContent='✓ Cargado en Netegia.';await cargar();}
     catch(x){$('bk-st2').textContent='Error: '+(x&&x.message?x.message:errMsg(x));}finally{b.disabled=false;}});
-  document.addEventListener('change',e=>{if(e.target&&e.target.id==='bk-tipo'){const l=$('bk-l-dest');if(l)l.hidden=e.target.value!=='PASE';}});
+  document.addEventListener('change',e=>{if(!e.target)return;if(e.target.id==='bk-tipo'){const v=e.target.value;const l=$('bk-l-dest');if(l)l.hidden=v!=='PASE';['bk-l-tc','bk-l-cemp','bk-l-cdst'].forEach(i=>{const x=$(i);if(x)x.hidden=v!=='CAMBIO';});const mo=$('bk-mon');if(mo){if(v==='CAMBIO'){mo.value='USD';mo.disabled=true;}else mo.disabled=false;}const g=$('bk-g');if(g){if(v==='CAMBIO')g.value='';g.disabled=v==='CAMBIO';}if(v==='CAMBIO'){const ce=$('bk-cemp');if(ce){ce.value=(BK&&BK.empresa)||empB();}cambioOpts();}cambioPrev();}
+    if(e.target.id==='bk-cemp')cambioOpts();});
+  document.addEventListener('input',e=>{if(e.target&&(e.target.id==='bk-monto'||e.target.id==='bk-tc'))cambioPrev();});
   $('bk-act').addEventListener('click',cargar);
   $('bk-emp').addEventListener('change',()=>{
     if(!(S&&S.empresa)&&!seleccionarEmpresa(empB(),'bancos'))return;
