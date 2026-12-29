@@ -1221,23 +1221,30 @@ $('disp-emp').addEventListener('change',()=>{if(seleccionarEmpresa($('disp-emp')
   const box=el('div',{class:'card',id:'mov-box'}); box.style.marginTop='1rem';
   box.innerHTML='<h2 style="margin:0 0 .3rem">Pasar fondos y egresos de banco</h2><p class="sub" style="margin:0 0 .6rem">Se cargan directo en Netegia. Pasar fondos genera la salida de una cuenta y la entrada en la otra.</p>'
    +'<div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-end">'
-   +'<label>Tipo<br><select id="mv-tipo"><option value="tr">Pasar fondos</option><option value="eb">Egreso de banco</option></select></label>'
+   +'<label>Tipo<br><select id="mv-tipo"><option value="tr">Pasar fondos</option><option value="eb">Egreso de banco</option><option value="cx">Cambio de dólares a pesos</option></select></label>'
    +'<label id="mv-l-de">Desde<br><select id="mv-de"></select></label>'
    +'<label id="mv-l-a">Hacia<br><select id="mv-a"></select></label>'
    +'<label id="mv-l-g" hidden>Cuenta de gasto<br><select id="mv-g"></select></label>'
    +'<label>Moneda<br><select id="mv-m"><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>'
    +'<label>Monto<br><input id="mv-monto" inputmode="decimal" placeholder="0" style="width:9rem"></label>'
+   +'<label id="mv-l-tc" hidden>Tipo de cambio<br><input id="mv-tc" inputmode="decimal" placeholder="Ej.: 1450" style="width:7rem"></label>'
    +'<label style="flex:1;min-width:12rem">Detalle<br><input id="mv-det" placeholder="Ej.: depósito en banco, pago de servicio…" style="width:100%"></label>'
-   +'<button type="button" id="mv-ok" class="primary">Cargar en Netegia</button></div><p class="sub" id="mv-st" style="margin:.5rem 0 0"></p>';
+   +'<button type="button" id="mv-ok" class="primary">Cargar en Netegia</button></div><p class="sub" id="mv-prev" style="margin:.5rem 0 0;font-weight:600" hidden></p><p class="sub" id="mv-st" style="margin:.5rem 0 0"></p>';
   card.after(box);
   const puedeBanco=()=>(typeof ROLC==='undefined'||ROLC!=='cajero')||!!window.VERDISP;
   async function llenar(){const R=await nxRef();const usd=$('mv-m').value==='USD';const tipo=$('mv-tipo').value;
     const opt=(arr,pre,tag)=>arr.map(c=>new Option(pre+c.nombre,tag+':'+c.id));
     const bancos=R.bancos.filter(b=>!!b.usd===usd);
     const de=$('mv-de'),a=$('mv-a'),g=$('mv-g');
+    if(tipo==='cx'){const cj=opt(R.cajas,'Caja · ','CAJA');const dl=cj.filter(o=>!(window.CAJA_FIJA&&!window.VERDISP)||o.text==='Caja · '+window.CAJA_FIJA).map(o=>new Option(o.text,o.value));const bU=puedeBanco()?opt(R.bancos.filter(b=>b.usd),'Banco · ','BANCO'):[];const bA=puedeBanco()?opt(R.bancos.filter(b=>!b.usd),'Banco · ','BANCO'):[];
+      de.replaceChildren(...dl,...bU);a.replaceChildren(...cj.map(o=>new Option(o.text,o.value)),...bA);$('mv-l-a').hidden=false;$('mv-l-g').hidden=true;
+      if(window.CAJA_FIJA){const c=R.cajas.find(x=>x.nombre===window.CAJA_FIJA);if(c){de.value='CAJA:'+c.id;a.value='CAJA:'+c.id;}}mvPrev();return;}
     if(tipo==='eb'){de.replaceChildren(...opt(bancos,'Banco · ','BANCO'));$('mv-l-a').hidden=true;$('mv-l-g').hidden=false;g.replaceChildren(new Option('Cuenta de gasto…',''),...R.gastos.map(x=>new Option(x.nombre,String(x.id))));}
     else{const todas=[...opt(R.cajas,'Caja · ','CAJA'),...(puedeBanco()?opt(bancos,'Banco · ','BANCO'):[])];de.replaceChildren(...todas.filter(o=>!(window.CAJA_FIJA&&!window.VERDISP)||o.text==='Caja · '+window.CAJA_FIJA).map(o=>new Option(o.text,o.value)));a.replaceChildren(...todas.map(o=>new Option(o.text,o.value)));$('mv-l-a').hidden=false;$('mv-l-g').hidden=true;
       if(window.CAJA_FIJA){const c=R.cajas.find(x=>x.nombre===window.CAJA_FIJA);if(c)de.value='CAJA:'+c.id;}}}
+  function mvPrev(){const p=$('mv-prev');if(!p)return;const cx=$('mv-tipo').value==='cx';p.hidden=!cx;if(!cx)return;const m=num($('mv-monto').value),t=num($('mv-tc').value);p.textContent=(m>0&&t>0)?('US$ '+m.toLocaleString('es-AR')+' × '+t.toLocaleString('es-AR')+' = '+fmt(Math.round(m*t*100)/100)+' en pesos'):'Poné el monto en dólares y el tipo de cambio.';}
+  $('mv-tipo').addEventListener('change',()=>{const cx=$('mv-tipo').value==='cx';$('mv-l-tc').hidden=!cx;const lm=$('mv-m').closest('label');if(lm)lm.hidden=cx;if(cx)$('mv-m').value='USD';else if(lm)lm.hidden=false;$('mv-l-de').firstChild.textContent=cx?'Salen los dólares de':'Desde';$('mv-l-a').firstChild.textContent=cx?'Entran los pesos en':'Hacia';mvPrev();});
+  ['mv-monto','mv-tc'].forEach(id=>$(id).addEventListener('input',mvPrev));
   ['mv-tipo','mv-m'].forEach(id=>$(id).addEventListener('change',()=>llenar().catch(e=>{$('mv-st').textContent=errMsg(e);})));
   $('mv-de').addEventListener('focus',()=>{if(!$('mv-de').options.length)llenar().catch(e=>{$('mv-st').textContent=errMsg(e);});});
   let ocupado=false;
@@ -1245,6 +1252,19 @@ $('disp-emp').addEventListener('change',()=>{if(seleccionarEmpresa($('disp-emp')
     if($('mv-tipo').value==='eb'&&!puedeBanco()){$('mv-st').textContent='Tu usuario no puede cargar egresos de banco.';return;}
     const tipo=$('mv-tipo').value,monto=num($('mv-monto').value),mon=$('mv-m').value,det=$('mv-det').value.trim()||($('mv-tipo').selectedOptions[0].text);
     if(!(monto>0)){$('mv-st').textContent='Poné un monto.';return;}
+    if(tipo==='cx'){const tc=num($('mv-tc').value);if(!(tc>0)){$('mv-st').textContent='Poné el tipo de cambio.';return;}
+      const de=$('mv-de').value,a=$('mv-a').value;if(!de||!a){$('mv-st').textContent='Elegí de dónde salen los dólares y dónde entran los pesos.';return;}
+      const pesos=Math.round(monto*tc*100)/100,pd=de.split(':'),pa=a.split(':'),dn=$('mv-de').selectedOptions[0].text,an=$('mv-a').selectedOptions[0].text,dt=$('mv-det').value.trim();
+      const k='cx-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),fecha=today()+'T'+new Date().toTimeString().slice(0,8),quien=(S&&S.usuario)||'',t='Cambio US$ '+monto+' a TC '+tc+' = $ '+pesos.toFixed(2);
+      const items=[{clave:k+'-o',mov:'EGRESO',tipo:pd[0],cuentaId:+pd[1],cuentaGastoId:null,monto,moneda:'USD',fecha,obs:t+' → '+an+(dt?' · '+dt:'')+' · '+quien},{clave:k+'-d',mov:'INGRESO',tipo:pa[0],cuentaId:+pa[1],cuentaGastoId:null,monto:pesos,moneda:'ARS',fecha,obs:t+' desde '+dn+(dt?' · '+dt:'')+' · '+quien}];
+      if(!confirm('Cambio de US$ '+monto.toLocaleString('es-AR')+' a $ '+tc.toLocaleString('es-AR')+' = '+fmt(pesos)+'\nSalen los dólares de: '+dn+'\nEntran los pesos en: '+an+(dt?'\nDetalle: '+dt:'')+'\n\n¿Lo cargo en Netegia?'))return;
+      ocupado=true;$('mv-ok').disabled=true;$('mv-st').textContent='Cargando en Netegia…';
+      try{const j=await api('egresosNetegia',{empresa:nxEmpresa(),items});const ok=(j.res||[]).filter(r=>r.ok).length,er=(j.res||[]).filter(r=>!r.ok);
+        $('mv-st').textContent=er.length?('Error: '+er.map(r=>r.error||('HTTP '+r.code)).join(' · ')+(ok?' (se cargó una parte: revisá en Netegia)':'')):('✓ Cambio cargado en Netegia: US$ '+monto.toLocaleString('es-AR')+' → '+fmt(pesos)+'.');
+        if(!er.length){$('mv-monto').value='';$('mv-tc').value='';$('mv-det').value='';mvPrev();}
+        try{const cj=$('nx-caja').value;await nxSaldos(cj,today()+'T00:00');const c=NX.cajas.find(x=>x.cuenta===cj&&x.moneda==='ARS');if(c&&$('saldo-sistema'))$('saldo-sistema').value=String(c.saldo).replace('.',',');const cu=NX.cajas.find(x=>x.cuenta===cj&&x.moneda==='USD');if(cu&&$('usd-sistema'))$('usd-sistema').value=String(cu.saldo).replace('.',',');calc();}catch(_){}}
+      catch(e){$('mv-st').textContent=errMsg(e);}finally{ocupado=false;$('mv-ok').disabled=false;}
+      return;}
     const de=$('mv-de').value,a=$('mv-a').value; if(tipo==='tr'&&de===a){$('mv-st').textContent='Desde y hacia no pueden ser la misma cuenta.';return;}
     const k='mv-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6),fecha=today()+'T'+new Date().toTimeString().slice(0,8),quien=(S&&S.usuario)||'';
     const pd=de.split(':'),pa=a.split(':'); const items=[{clave:k+'-o',mov:'EGRESO',tipo:pd[0],cuentaId:+pd[1],cuentaGastoId:tipo==='eb'&&$('mv-g').value?+$('mv-g').value:null,monto,moneda:mon,fecha,obs:(tipo==='tr'?'Pase a '+$('mv-a').selectedOptions[0].text+' · ':'')+det+' · '+quien}];
