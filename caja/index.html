@@ -758,11 +758,14 @@ function ultimas(){
 }
 let CUR=null;
 const ord=h=>(h.fecha||'')+' '+(h.creado||h.guardadoEl||'');
-function ultimoArqueo(excl){return [...D.arqueos].filter(h=>!excl||h.id!==excl).sort((a,b)=>ord(a)<ord(b)?1:-1)[0]||null;}
+function arqCaja(a){const q=(a.guardadoPor||'')+' '+(a.responsable||'');return a.caja||(/hugo/i.test(q)?'CAJA BENAVIDEZ':/ignacio|juli/i.test(q)?'CAJA FATIMA':/yan/i.test(q)?'CAJA GENERAL':'');}
+function cajaActual(){return window.CAJA_FIJA||(($('nx-caja')&&$('nx-caja').value)||'');}
+// Último arqueo de la misma caja y empresa que se está arqueando (todas=true: de cualquier caja)
+function ultimoArqueo(excl,todas){const cj=todas?'':cajaActual(),emp=todas?'':(window.CAJA_EMP||'');return [...D.arqueos].filter(h=>(!excl||h.id!==excl)&&(!emp||(h.empresa||'Centopex')===emp)&&(!cj||arqCaja(h)===cj)).sort((a,b)=>ord(a)<ord(b)?1:-1)[0]||null;}
 function nroDelDia(h){const del=D.arqueos.filter(x=>x.fecha===h.fecha).sort((a,b)=>ord(a)<ord(b)?-1:1);return del.findIndex(x=>x.id===h.id)+1;}
 function setLock(on){document.querySelectorAll('#t-caja input,#t-caja textarea,#t-caja select,#t-caja tbody button').forEach(i=>{if(i.id!=='fecha')i.disabled=on;});['add-ing','add-egr','traer-ini','usd-add-ing','usd-add-egr','nx-traer'].forEach(k=>{const b=$(k);if(b)b.disabled=on;});$('guardar').hidden=on;$('editar').hidden=!on;}
 function disponible(){
-  const tc=D.config.tc||0;const ua=ultimoArqueo();
+  const tc=D.config.tc||0;const ua=ultimoArqueo(null,true);
   let ars=0,usd=0,fecha='';
   const cuentas=ultimas().map(d=>{let saldo=d.saldo,f=d.fecha,origen='Carga manual';
     if(d.tipo==='Efectivo'&&ua&&ua.fecha>=d.fecha){saldo=ua.contado;f=ua.fecha;origen='Arqueo';}
@@ -774,7 +777,7 @@ function renderDisp(){
   const d=disponible();
   $('d-ars').textContent=fmtM(d.ars);$('d-usd').textContent=fmtU(d.usd);$('d-usd-s').textContent='A '+fmt(d.tc)+' = '+fmtM(d.usd*d.tc);$('d-total').textContent=fmtM(d.total);
   $('h-disp').textContent=fmtM(d.total);
-  const ua=ultimoArqueo();$('h-arq').textContent=ua?fdate(ua.fecha)+' ('+(ua.estado==='ok'?'sin diferencias':ua.estado==='falt'?'faltante':'sobrante')+')':'sin arqueos';
+  const ua=ultimoArqueo(null,true);$('h-arq').textContent=ua?fdate(ua.fecha)+' ('+(ua.estado==='ok'?'sin diferencias':ua.estado==='falt'?'faltante':'sobrante')+')':'sin arqueos';
   const tb=$('disp-body');tb.replaceChildren();
   d.cuentas.forEach(c=>tb.append(dispRow(c)));
   $('tc').value=String(D.config.tc).replace('.',',');$('tolerancia').value=String(D.config.tolerancia);$('limite').value=String(D.config.limite);
@@ -935,7 +938,10 @@ function fillArqueo(a){CUR=a.id||null;
 }
 function loadById(id){const ex=D.arqueos.find(h=>h.id===id);if(!ex)return loadDate(today());fillArqueo(ex);$('fecha').value=ex.fecha;$('status').textContent=`Arqueo ${nroDelDia(ex)} del ${fdate(ex.fecha)}${ex.hora?' ('+ex.hora+' h)':''} · cerrado${ex.guardadoPor?' · guardado por '+ex.guardadoPor:''}. Tocá “Editar” para corregirlo o “+ Nuevo arqueo” para hacer otro.`;$('ini-hint').textContent='Saldo inicial guardado con este arqueo.';}
 function loadDate(f){const del=D.arqueos.filter(h=>h.fecha===f).sort((a,b)=>ord(a)<ord(b)?1:-1);if(del.length)return loadById(del[0].id);nuevoArqueo(f);}
-function traerSaldo(){const p=ultimoArqueo(CUR);if(p){$('saldo-inicial').value=String(p.contado).replace('.',',');$('ini-hint').textContent=`Tomado de lo contado en el arqueo ${nroDelDia(p)} del ${fdate(p.fecha)}. Si cambió algo entre arqueos, corregilo y explicalo en observaciones.`;}else{const e=ultimas().find(d=>d.tipo==='Efectivo');if(e)$('saldo-inicial').value=String(e.saldo).replace('.',',');$('ini-hint').textContent=e?`No hay arqueo anterior: tomé el efectivo cargado al ${fdate(e.fecha)}. Corregilo si hace falta.`:'No hay arqueo anterior: cargalo a mano.';}traerSaldoUsd();calc();}
+function traerSaldo(){const p=ultimoArqueo(CUR);if(p){$('saldo-inicial').value=String(p.contado).replace('.',',');$('ini-hint').textContent=`Tomado de lo contado en el arqueo ${nroDelDia(p)} del ${fdate(p.fecha)}. Si cambió algo entre arqueos, corregilo y explicalo en observaciones.`;}else if(cajaActual()){$('saldo-inicial').value='0';$('ini-hint').textContent='No hay arqueo anterior de '+cajaActual()+': cargá el saldo inicial a mano o tocá "Traer de Netegia".';}else{const e=ultimas().find(d=>d.tipo==='Efectivo');if(e)$('saldo-inicial').value=String(e.saldo).replace('.',',');$('ini-hint').textContent=e?`No hay arqueo anterior: tomé el efectivo cargado al ${fdate(e.fecha)}. Corregilo si hace falta.`:'No hay arqueo anterior: cargalo a mano.';}traerSaldoUsd();calc();}
+// Al cambiar de caja (o de empresa) en un arqueo nuevo: saldo inicial de esa caja y se limpia lo de Netegia de la otra
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='nx-caja'&&!CUR&&typeof D!=='undefined'&&D){traerSaldo();const ss=$('saldo-sistema');if(ss)ss.value='';const us=$('usd-sistema');if(us)us.value='';calc();}});
+document.addEventListener('caja-empresa',()=>{try{if(!CUR&&typeof D!=='undefined'&&D){traerSaldo();const ss=$('saldo-sistema');if(ss)ss.value='';const us=$('usd-sistema');if(us)us.value='';calc();}}catch(_){}});
 function nuevoArqueo(f){f=f||today();fillArqueo({fecha:f,responsable:S.nombre||'',controlo:''});const n=D.arqueos.filter(h=>h.fecha===f).length+1;$('status').textContent=`Nuevo arqueo ${n} del ${fdate(f)}.`;traerSaldo();}
 function detalleRow(h,tr){
   const tr2=document.createElement('tr');tr2.className='hist-det';tr2.hidden=true;
@@ -1859,7 +1865,7 @@ function renderAll(resetArqueo){
     const ten=$('dir-tenemos');ten.replaceChildren();
     let disp=null;
     if(esCpx){disp=conCaja('Centopex',()=>disponible());}
-    const ua=conCaja(EMP,()=>ultimoArqueo());
+    const ua=conCaja(EMP,()=>ultimoArqueo(null,true));
     if(disp&&disp.cuentas.length){
       ten.append(h('div',{class:'big'},money(disp.total)),h('div',{class:'sub'},'Total en pesos · dólar a '+money(disp.tc)));
       const t=h('table');disp.cuentas.forEach(c=>t.append(fila(c.cuenta+(c.origen==='Arqueo'?' (arqueo)':''),(c.moneda==='USD'?'US$ '+Math.round(c.saldo).toLocaleString('es-AR'):money(c.saldo)))));
